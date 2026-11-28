@@ -67,6 +67,11 @@ class ServicioSincronizacion:
         filas = await self._repo.operaciones_de_usuario(actor.usua_id)
         return [e.OperacionPendiente(**fila) for fila in filas]
 
+    async def resumen_sincronizacion(self, actor: Actor) -> dict[str, Any]:
+        """Bloque de sincronización de GET /yo/inicio: última recepción confirmada y
+        operaciones clasificadas en ``revisar`` (esperan decisión del agrónomo)."""
+        return await self._repo.resumen_sincronizacion(actor.usua_id)
+
     async def _verificar_dispositivo(self, actor: Actor, lote: e.LoteSincronizacion) -> None:
         if actor.disp_id is None or lote.disp_id != actor.disp_id:
             raise Prohibido(

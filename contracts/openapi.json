@@ -21075,7 +21075,7 @@
     },
     "/api/v1/yo/inicio": {
       "get": {
-        "description": "Fecha, «datos al» y avisos sin leer.\n\nLos bloques ``tecnico`` / ``productor`` / ``agronomo`` van en ``null`` (nunca valores\ninventados) hasta que sus módulos estén implementados: ver CHANGELOG.md, «Pendientes\ntécnicos».",
+        "description": "Fecha, «datos al» y avisos sin leer, más el bloque del rol del actor.\n\nCada bloque sale de su módulo (planificación, sincronización, concepto, registro);\nnunca se inventan valores: sin datos, los campos van en ``null`` o en 0 según el\nesquema. Ver CHANGELOG.md, «Pendientes técnicos».",
         "operationId": "inicio_api_v1_yo_inicio_get",
         "parameters": [
           {

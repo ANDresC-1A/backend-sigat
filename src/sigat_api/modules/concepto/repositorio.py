@@ -140,6 +140,20 @@ SELECT s.peri_id, s.peri_inicio, s.peri_fin, s.mtd, s.indi_moscas AS moscas, s.i
             _PERIODO + " WHERE p.lote_id = :lote ORDER BY p.peri_inicio, p.peri_id", {"lote": lote_id}
         )
 
+    async def ultimo_mtd_visibles(self, usua_id: int) -> float | None:
+        """Bloque ``productor`` de GET /yo/inicio: MTD del periodo más reciente entre los
+        lotes visibles del usuario (None si aún no hay periodos con MTD)."""
+        fila = await self._fila(
+            """
+SELECT s.mtd
+  FROM sigat.fn_mtd_serie_lote(:u) s
+ ORDER BY s.peri_fin DESC, s.peri_id DESC, s.lote_id
+ LIMIT 1
+""",
+            {"u": usua_id},
+        )
+        return float(fila["mtd"]) if fila and fila.get("mtd") is not None else None
+
     async def versiones_mtd(self, peri_id: int) -> list[dict[str, Any]]:
         """Todas las versiones del MTD general del periodo (sin especie), de la original a la vigente."""
         return await self._filas(

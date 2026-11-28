@@ -668,6 +668,23 @@ LIMIT :lim
     async def autorreportes(self, entidad: str, usua_id: int, lote_id: int | None, cursor: str | None) -> Any:
         raise NotImplementedError("Autorreportes")
 
+    async def ultima_visita_visible(self, usua_id: int) -> datetime | None:
+        """Bloque ``productor`` de GET /yo/inicio: inicio de la última visita a los lotes
+        que el usuario puede ver (mismo criterio de visibilidad que ``_VISITA_VISIBLE``)."""
+        resultado: datetime | None = await self._con.scalar(
+            text(
+                """
+SELECT max(v.visi_t_inicio_obs)
+  FROM sigat.visita v
+ WHERE EXISTS (SELECT 1 FROM sigat.visita_lote vv
+                WHERE vv.visi_id = v.visi_id
+                  AND vv.lote_id IN (SELECT lote_id FROM sigat.fn_lotes_visibles(:u)))
+"""
+            ),
+            {"u": usua_id},
+        )
+        return resultado
+
     async def contar_por_revisar(self, usua_id: int) -> int:
         sql = """
         SELECT count(*)::int

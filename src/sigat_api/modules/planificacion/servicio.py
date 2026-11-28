@@ -323,6 +323,15 @@ class ServicioPlanificacion:
         """Total de planificaciones en estado pendiente creadas por el agronomo"""
         return await self._repo.contar_por_estado(actor.usua_id, "aceptada")
 
+    async def resumen_tecnico(self, actor: Actor, hoy: date, zona: str) -> dict[str, Any]:
+        """Bloque ``tecnico`` de GET /yo/inicio: lotes asignados, visitas pendientes y
+        la próxima actividad (la primera no vencida, en la zona configurada)."""
+        return await self._repo.resumen_tecnico(actor.usua_id, hoy, zona)
+
+    async def planificaciones_por_responder(self, actor: Actor) -> int:
+        """Bloque ``productor`` de GET /yo/inicio: planificaciones aún sin responder."""
+        return await self._repo.contar_por_responder(actor.usua_id)
+
 
 def _clave_listado(cursor: str | None) -> tuple[datetime, UUID] | None:
     clave = decodificar(cursor, 2)

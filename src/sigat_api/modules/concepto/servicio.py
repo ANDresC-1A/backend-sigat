@@ -171,3 +171,8 @@ class ServicioConcepto:
     async def cultivo_productor(self, actor: Actor) -> e.CultivoProductor:
         """Solo PRODUCTOR: sus lotes (predios de los que es dueño)."""
         raise NoImplementado("Cultivo del productor")
+
+    async def ultimo_mtd_visibles(self, actor: Actor) -> float | None:
+        """Bloque ``productor`` de GET /yo/inicio: MTD del periodo más reciente entre los
+        lotes visibles del actor (None mientras no haya periodos con MTD)."""
+        return await self._repo.ultimo_mtd_visibles(actor.usua_id)

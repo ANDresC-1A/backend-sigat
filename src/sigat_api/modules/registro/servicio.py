@@ -416,6 +416,10 @@ class ServicioConsultaRegistro:
             **_visita(fila).model_dump(), lecturas=[e.Lectura(**lect) for lect in lecturas]
         )
 
+    async def ultima_visita(self, actor: Actor) -> datetime | None:
+        """Bloque ``productor`` de GET /yo/inicio: inicio de la última visita a lotes visibles."""
+        return await self._repo.ultima_visita_visible(actor.usua_id)
+
     async def lecturas(
         self,
         actor: Actor,

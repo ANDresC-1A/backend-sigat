@@ -251,6 +251,62 @@ UPDATE sigat.planificacion
                 return True
             return False
 
+    async def resumen_tecnico(self, usua_id: int, hoy: date, zona: str) -> dict[str, Any]:
+        """Bloque ``tecnico`` de GET /yo/inicio.
+
+        - ``lotes_asignados``: lotes distintos de las actividades vigentes (pendientes).
+        - ``actividades_pendientes``: resultados por lote aún pendientes («Pendiente de
+          visita» de la app: una fila por lote, como ``v_actividad_tecnico``).
+        - ``proxima_actividad``: primera ocurrencia no vencida de una actividad vigente
+          (hoy si ya empezó; la hora programada si la tiene) en la zona configurada.
+        """
+        fila = (
+            (
+                await self._con.execute(
+                    text(
+                        """
+SELECT (SELECT count(DISTINCT pl.lote_id)
+         FROM sigat.planificacion p
+         JOIN sigat.planificacion_lote pl ON pl.plan_id = p.plan_id
+        WHERE p.usua_id_destinatario = :u
+          AND p.plan_estado = 'pendiente') AS lotes_asignados,
+       (SELECT count(*)
+         FROM sigat.planificacion p
+         JOIN sigat.planificacion_lote pl ON pl.plan_id = p.plan_id
+        WHERE p.usua_id_destinatario = :u
+          AND p.plan_estado = 'pendiente'
+          AND pl.plal_estado = 'pendiente') AS actividades_pendientes,
+       (SELECT (min(GREATEST(p.plan_fecha_inicio, :hoy)
+                    + COALESCE(p.plan_hora_desde, '00:00'::time))) AT TIME ZONE :zona
+         FROM sigat.planificacion p
+        WHERE p.usua_id_destinatario = :u
+          AND p.plan_estado = 'pendiente'
+          AND (p.plan_fecha_fin IS NULL OR p.plan_fecha_fin >= :hoy)) AS proxima_actividad
+"""
+                    ),
+                    {"u": usua_id, "hoy": hoy, "zona": zona},
+                )
+            )
+            .mappings()
+            .first()
+        )
+        return dict(fila) if fila is not None else {}
+
+    async def contar_por_responder(self, usua_id: int) -> int:
+        """Planificaciones dirigidas al usuario (productor) que aún no respondió."""
+        resultado = await self._con.scalar(
+            text(
+                """
+SELECT count(*)::int
+  FROM sigat.planificacion
+ WHERE usua_id_destinatario = :u
+   AND plan_estado = 'pendiente'
+"""
+            ),
+            {"u": usua_id},
+        )
+        return int(resultado or 0)
+
     async def destinatarios(
         self, tipo: str | None, usua_id_agronomo: int, usua_id: int | None = None
     ) -> list[dict[str, Any]]:
