@@ -13,7 +13,17 @@ from sigat_api.compartido.errores import (
     Prohibido,
     ReglaNegocio,
 )
-from sigat_api.compartido.tipos import Actor, Cliente, EstadoPlanificacion, RolCodigo
+from sigat_api.compartido.contratos import OperacionCampo
+from sigat_api.compartido.tipos import (
+    AccionSync,
+    Actor,
+    ClasificacionOperacion,
+    Cliente,
+    EntidadSync,
+    EstadoPlanificacion,
+    Linaje,
+    RolCodigo,
+)
 from sigat_api.modules.planificacion import esquemas as e
 from sigat_api.modules.planificacion.cursor import TAMANO_PAGINA, CursorInvalido, codificar, decodificar
 from sigat_api.modules.planificacion.servicio import ServicioPlanificacion
@@ -100,6 +110,8 @@ ACTIVIDAD = {
 class RepoFalso:
     def __init__(self) -> None:
         self.filas: dict[UUID, dict[str, Any]] = {PLAN: deepcopy(FILA), ORIGEN: deepcopy(ORIGEN_ACEPTADO)}
+        self.por_sync: dict[UUID, dict[str, Any]] = {}
+        self.oper_por_sync: dict[UUID, int | None] = {}
         self.listado: list[dict[str, Any]] = [deepcopy(FILA)]
         self.resultados: dict[UUID, list[dict[str, Any]]] = {PLAN: [deepcopy(RESULTADO)]}
         self.listado_actividades: list[dict[str, Any]] = [deepcopy(ACTIVIDAD)]
@@ -120,6 +132,20 @@ class RepoFalso:
 
     async def obtener(self, plan_id: UUID) -> dict[str, Any] | None:
         return self.filas.get(plan_id)
+
+    async def lote_por_sync_id(self, plal_sync_id: UUID) -> dict[str, Any] | None:
+        fila = self.por_sync.get(plal_sync_id)
+        if fila is None:
+            lista = self.resultados.get(PLAN, [])
+            for res in lista:
+                if res.get("plal_sync_id") == plal_sync_id:
+                    fila = {
+                        "plan_id": PLAN,
+                        "lote_id": res["lote_id"],
+                        "plal_estado": res["plal_estado"],
+                        "plal_oper_id": self.oper_por_sync.get(plal_sync_id),
+                    }
+        return deepcopy(fila) if fila is not None else None
 
     async def resultados_lote(self, plan_id: UUID) -> list[dict[str, Any]]:
         return deepcopy(self.resultados.get(plan_id, [deepcopy(RESULTADO)]))
@@ -152,6 +178,7 @@ class RepoFalso:
         res["plal_observacion"] = observacion
         res["visi_id"] = visi_id
         res["plal_resuelta_en"] = datetime.now(UTC)
+        self.oper_por_sync[res["plal_sync_id"]] = oper_id
         self.resultados_registrados.append((plan_id, lote_id, estado, observacion, visi_id))
         if all(r["plal_estado"] != "pendiente" for r in lista):
             if plan_id in self.filas:
@@ -750,7 +777,7 @@ async def test_resultado_lote_no_ejecutada_con_visita_da_422() -> None:
 
 @pytest.mark.regla
 async def test_resultado_lote_ya_resuelto_da_409() -> None:
-    repo = repo_actividad_tecnico()
+    repo = _repo_con_dos_lotes()
     repo.resultados[PLAN][0]["plal_estado"] = "ejecutada"
 
     with pytest.raises(Conflicto) as error:
@@ -850,3 +877,130 @@ async def test_actividades_tecnico_cursor_invalido_da_400() -> None:
     repo = RepoFalso()
     with pytest.raises(CursorInvalido):
         await servicio(repo).actividades_tecnico(AGRONOMO, None, None, "invalido!!")
+
+
+# ------------------------------------------- resultado por lote por sincronización (offline)
+
+SYNC_LOTE = UUID("00000000-0000-0000-0000-0000000000b1")
+SYNC_LOTE_2 = UUID("00000000-0000-0000-0000-0000000000b2")
+VISITA_SYNC = UUID("00000000-0000-0000-0000-0000000000c2")
+
+
+def _repo_con_dos_lotes() -> RepoFalso:
+    """El fixture repite plal_sync_id entre lotes; cada lote necesita el suyo."""
+    repo = repo_actividad_tecnico()
+    repo.resultados[PLAN][1]["plal_sync_id"] = SYNC_LOTE_2
+    return repo
+
+
+def _operacion(datos: dict[str, Any], *, oper_id: int = 501, registro: UUID = SYNC_LOTE) -> Any:
+    return OperacionCampo(
+        oper_id=oper_id,
+        cliente_id=UUID("00000000-0000-0000-0000-0000000000d1"),
+        disp_id=UUID("00000000-0000-0000-0000-0000000000d2"),
+        entidad=EntidadSync.PLANIFICACION_LOTE,
+        accion=AccionSync.CREAR,
+        registro_id=registro,
+        version=1,
+        linaje=Linaje.INSPECCION_OFICIAL,
+        t_observacion=datetime(2026, 11, 20, 9, 0, tzinfo=UTC),
+        t_captura=datetime(2026, 11, 20, 9, 1, tzinfo=UTC),
+        deriva_reloj_seg=0,
+        datos=datos,
+    )
+
+
+@pytest.mark.regla
+async def test_sync_resultado_lote_ejecutada_se_aplica() -> None:
+    repo = _repo_con_dos_lotes()
+
+    resultado = await servicio(repo).aplicar_resultado_lote(
+        TECNICO, _operacion({"plal_estado": "ejecutada", "visi_id": str(VISITA_SYNC)})
+    )
+
+    assert resultado.clasificacion == ClasificacionOperacion.ALTA_NUEVA
+    assert repo.resultados_registrados == [(PLAN, 1, "ejecutada", None, VISITA_SYNC)]
+
+
+@pytest.mark.regla
+async def test_sync_resultado_lote_reenvio_de_la_misma_operacion_es_idempotente() -> None:
+    repo = _repo_con_dos_lotes()
+    operacion = _operacion({"plal_estado": "ejecutada"})
+    await servicio(repo).aplicar_resultado_lote(TECNICO, operacion)
+
+    repetido = await servicio(repo).aplicar_resultado_lote(TECNICO, operacion)
+
+    assert repetido.codigo == "IDEMPOTENTE_REPETIDA"
+    assert len(repo.resultados_registrados) == 1
+
+
+@pytest.mark.regla
+async def test_sync_resultado_lote_de_otro_tecnico_se_rechaza() -> None:
+    repo = _repo_con_dos_lotes()
+    otro = Actor(usua_id=99, rol=RolCodigo.TECNICO, disp_id=None, cliente=Cliente.MOVIL)
+
+    resultado = await servicio(repo).aplicar_resultado_lote(
+        otro, _operacion({"plal_estado": "ejecutada"})
+    )
+
+    assert resultado.clasificacion == ClasificacionOperacion.RECHAZADA
+    assert resultado.codigo == "PLANIFICACION_NO_ENCONTRADA"
+    assert repo.resultados_registrados == []
+
+
+@pytest.mark.regla
+async def test_sync_resultado_lote_no_ejecutada_sin_justificacion_se_rechaza() -> None:
+    repo = _repo_con_dos_lotes()
+
+    resultado = await servicio(repo).aplicar_resultado_lote(
+        TECNICO, _operacion({"plal_estado": "no_ejecutada", "plal_observacion": "   "})
+    )
+
+    assert resultado.clasificacion == ClasificacionOperacion.RECHAZADA
+    assert resultado.codigo == "JUSTIFICACION_REQUERIDA"
+    assert repo.resultados_registrados == []
+
+
+@pytest.mark.regla
+async def test_sync_resultado_lote_ya_resuelto_se_rechaza() -> None:
+    repo = _repo_con_dos_lotes()
+    repo.resultados[PLAN][0]["plal_estado"] = "ejecutada"
+    repo.oper_por_sync[SYNC_LOTE] = 900
+
+    resultado = await servicio(repo).aplicar_resultado_lote(
+        TECNICO, _operacion({"plal_estado": "ejecutada"})
+    )
+
+    assert resultado.clasificacion == ClasificacionOperacion.RECHAZADA
+    assert resultado.codigo == "LOTE_YA_RESUELTO"
+    assert repo.resultados_registrados == []
+
+
+@pytest.mark.regla
+async def test_sync_resultado_lote_cierra_la_actividad_con_el_ultimo_lote() -> None:
+    repo = _repo_con_dos_lotes()
+    await servicio(repo).aplicar_resultado_lote(TECNICO, _operacion({"plal_estado": "ejecutada"}))
+
+    resultado = await servicio(repo).aplicar_resultado_lote(
+        TECNICO,
+        _operacion(
+            {"plal_estado": "no_ejecutada", "plal_observacion": "Lluvia"},
+            oper_id=502,
+            registro=SYNC_LOTE_2,
+        ),
+    )
+
+    assert resultado.codigo == "ACTIVIDAD_COMPLETADA"
+    assert repo.filas[PLAN]["plan_estado"] == "completada"
+
+
+@pytest.mark.regla
+async def test_sync_resultado_lote_desconocido_se_rechaza() -> None:
+    repo = RepoFalso()
+
+    resultado = await servicio(repo).aplicar_resultado_lote(
+        TECNICO,
+        _operacion({"plal_estado": "ejecutada"}, registro=UUID("00000000-0000-0000-0000-00000000ffff")),
+    )
+
+    assert resultado.codigo == "LOTE_NO_ENCONTRADO"

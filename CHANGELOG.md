@@ -7,6 +7,15 @@ Los comentarios inline del código solo documentan el *por qué* inmediato de un
 (SQLSTATE, regla de BD, decisión de seguridad). La rationale de nivel sprint y los
 pendientes viven aquí, no en el código.
 
+## Sprint 4 · Resultado de lote por sincronización
+
+- `ServicioPlanificacion.aplicar_resultado_lote` deja de lanzar `NoImplementado` y aplica la operación offline de la entidad `planificacion_lote` usando su registro lógico (`plal_sync_id`).
+- Mismas reglas que el envío en línea: solo el técnico destinatario, actividad pendiente, lote sin resolver antes y justificación obligatoria cuando la actividad no se ejecutó; una actividad no ejecutada no admite visita.
+- Un reenvío de la misma operación responde `IDEMPOTENTE_REPETIDA` sin volver a escribir; el cierre del último lote devuelve `ACTIVIDAD_COMPLETADA`.
+- Los rechazos usan los mismos códigos que el servicio en línea (`PLANIFICACION_NO_ENCONTRADA`, `SOLO_ACTIVIDAD_TECNICO`, `LOTE_YA_RESUELTO`, `JUSTIFICACION_REQUERIDA`, `VISITA_NO_PERMITIDA`) más `LOTE_NO_ENCONTRADO` y `RESULTADO_INVALIDO`.
+- Pruebas: `tests/modules/planificacion/test_servicio_planificacion.py` (aplicar, reenvío idempotente, otro técnico, sin justificación, lote ya resuelto, cierre de la actividad, lote desconocido) y el comportamiento en línea previo sigue en verde.
+- **Pendiente en el móvil:** la cola local todavía guarda solo nombre de lote y estado, sin `plan_id` ni `plal_sync_id`, así que aún no puede emitir esta operación; el envío en línea ya funcionaba.
+
 ## Pendientes técnicos
 
 Extraídos del código en el cierre del Sprint 2 backend (seguían siendo comentarios

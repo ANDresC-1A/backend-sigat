@@ -9,18 +9,24 @@ from sigat_api.compartido.contratos import OperacionCampo, ResultadoAplicacion
 from sigat_api.compartido.errores import (
     Conflicto,
     NoEncontrado,
-    NoImplementado,
     Prohibido,
     ReglaNegocio,
 )
 from sigat_api.compartido.esquemas import Pagina
-from sigat_api.compartido.tipos import Actor, EstadoPlanificacion, RolCodigo
+from sigat_api.compartido.tipos import Actor, ClasificacionOperacion, EstadoPlanificacion, RolCodigo
 from sigat_api.modules.planificacion import esquemas as e
 from sigat_api.modules.planificacion.cursor import TAMANO_PAGINA, CursorInvalido, codificar, decodificar
 from sigat_api.modules.planificacion.repositorio import RepositorioPlanificacion
 
 MINIMO_OBSERVACION = 10
 MINIMO_ACTIVIDAD = 3
+
+
+def _uuid(valor: Any) -> UUID | None:
+    """UUID opcional que llega por sincronización; un valor inválido se descarta."""
+    if valor in (None, ""):
+        return None
+    return valor if isinstance(valor, UUID) else UUID(str(valor))
 
 
 def _actividad(s: e.NuevaPlanificacion) -> str:
@@ -282,8 +288,82 @@ class ServicioPlanificacion:
         return await self.obtener(actor, plan_id)
 
     async def aplicar_resultado_lote(self, actor: Actor, op: OperacionCampo) -> ResultadoAplicacion:
-        """Offline (entidad ``planificacion_lote``; registro_id = plal_sync_id; liga plal_oper_id)."""
-        raise NoImplementado("Resultado de actividad por sincronización")
+        """Offline (entidad ``planificacion_lote``; registro_id = plal_sync_id; liga plal_oper_id).
+
+        Aplica las mismas reglas que ``registrar_resultado_lote``: solo el técnico destinatario,
+        actividad pendiente, lote sin resolver antes, y justificación obligatoria si no se ejecutó.
+        Un reenvío de la MISMA operación se informa como repetido sin volver a escribir.
+        """
+        fila = await self._repo.lote_por_sync_id(op.registro_id)
+        if fila is None:
+            return ResultadoAplicacion(
+                ClasificacionOperacion.RECHAZADA,
+                motivo="El lote informado no pertenece a ninguna actividad asignada.",
+                codigo="LOTE_NO_ENCONTRADO",
+            )
+
+        plan = await self._repo.obtener(fila["plan_id"])
+        if plan is None or actor.usua_id != plan["usua_id_destinatario"]:
+            return ResultadoAplicacion(
+                ClasificacionOperacion.RECHAZADA,
+                motivo="La planificación no existe o no es visible para usted.",
+                codigo="PLANIFICACION_NO_ENCONTRADA",
+            )
+        if plan["tipo"] != "tecnico":
+            return ResultadoAplicacion(
+                ClasificacionOperacion.RECHAZADA,
+                motivo="Solo las actividades asignadas a un técnico registran resultado por lote.",
+                codigo="SOLO_ACTIVIDAD_TECNICO",
+            )
+
+        estado = str(op.datos.get("plal_estado") or "").strip()
+        if estado not in ("ejecutada", "no_ejecutada"):
+            return ResultadoAplicacion(
+                ClasificacionOperacion.RECHAZADA,
+                motivo="El resultado del lote debe ser 'ejecutada' o 'no_ejecutada'.",
+                codigo="RESULTADO_INVALIDO",
+            )
+        observacion = str(op.datos.get("plal_observacion") or "").strip() or None
+        visi_id = _uuid(op.datos.get("visi_id"))
+        if estado == "no_ejecutada":
+            if observacion is None:
+                return ResultadoAplicacion(
+                    ClasificacionOperacion.RECHAZADA,
+                    motivo="Describa el motivo por el cual no se ejecutó la actividad en el lote.",
+                    codigo="JUSTIFICACION_REQUERIDA",
+                )
+            if visi_id is not None:
+                return ResultadoAplicacion(
+                    ClasificacionOperacion.RECHAZADA,
+                    motivo="Una actividad no ejecutada no puede tener visita asociada.",
+                    codigo="VISITA_NO_PERMITIDA",
+                )
+
+        if fila["plal_estado"] != "pendiente":
+            if fila["plal_oper_id"] == op.oper_id:
+                return ResultadoAplicacion(
+                    ClasificacionOperacion.ALTA_NUEVA, codigo="IDEMPOTENTE_REPETIDA"
+                )
+            return ResultadoAplicacion(
+                ClasificacionOperacion.RECHAZADA,
+                motivo="El lote ya tiene un resultado registrado.",
+                codigo="LOTE_YA_RESUELTO",
+            )
+        if plan["plan_estado"] != EstadoPlanificacion.PENDIENTE:
+            return ResultadoAplicacion(
+                ClasificacionOperacion.RECHAZADA,
+                motivo="La actividad ya está completada: sus resultados no se modifican.",
+                codigo="ACTIVIDAD_NO_PENDIENTE",
+            )
+
+        completada = await self._repo.registrar_resultado_lote(
+            fila["plan_id"], fila["lote_id"], estado, observacion, visi_id, oper_id=op.oper_id
+        )
+        if not completada:
+            return ResultadoAplicacion(ClasificacionOperacion.ALTA_NUEVA)
+        return ResultadoAplicacion(
+            ClasificacionOperacion.ALTA_NUEVA, codigo="ACTIVIDAD_COMPLETADA"
+        )
 
     async def destinatarios(self, actor: Actor, tipo: str) -> list[e.Destinatario]:
         """Usuarios activos del tipo pedido con acceso a algún predio del agrónomo."""

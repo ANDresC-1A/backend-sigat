@@ -110,6 +110,22 @@ class RepositorioPlanificacion:
         )
         return dict(fila) if fila is not None else None
 
+    async def lote_por_sync_id(self, plal_sync_id: UUID) -> dict[str, Any] | None:
+        """Fila de ``planificacion_lote`` por su registro lógico de sincronización."""
+        fila = (
+            await self._con.execute(
+                text(
+                    """
+SELECT pl.plan_id, pl.lote_id, pl.plal_estado, pl.plal_oper_id
+  FROM sigat.planificacion_lote pl
+ WHERE pl.plal_sync_id = :sync_id
+"""
+                ),
+                {"sync_id": plal_sync_id},
+            )
+        ).mappings().first()
+        return dict(fila) if fila is not None else None
+
     async def resultados_lote(self, plan_id: UUID) -> list[dict[str, Any]]:
         """Resultado de cada lote con su número de evidencias."""
         filas = await self._con.execute(
