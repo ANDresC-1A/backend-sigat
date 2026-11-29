@@ -111,16 +111,25 @@ class RepositorioPlanificacion:
         return dict(fila) if fila is not None else None
 
     async def resultados_lote(self, plan_id: UUID) -> list[dict[str, Any]]:
-        """Resultado de cada lote con su número de evidencias."""
+        """Resultado de cada lote con su número de evidencias.
+
+        ``fuera_de_fecha`` compara el día en que se hizo el trabajo con el rango de fechas de
+        la actividad: es una advertencia (no bloquea ni impide registrar el resultado)."""
         filas = await self._con.execute(
             text(
                 """
 SELECT pl.lote_id, l.lote_codigo, pl.plal_sync_id, pl.plal_estado, pl.plal_observacion,
-       pl.plal_resuelta_en, pl.visi_id,
+       pl.plal_resuelta_en, pl.plal_trabajo_en, pl.visi_id,
+       (pl.plal_trabajo_en IS NOT NULL
+        AND p.plan_fecha_inicio IS NOT NULL
+        AND (pl.plal_trabajo_en::date < p.plan_fecha_inicio
+             OR (p.plan_fecha_fin IS NOT NULL
+                 AND pl.plal_trabajo_en::date > p.plan_fecha_fin))) AS fuera_de_fecha,
        (SELECT count(*) FROM sigat.evidencia ev
          WHERE ev.plan_id = pl.plan_id AND ev.lote_id = pl.lote_id) AS evidencias
   FROM sigat.planificacion_lote pl
   JOIN sigat.lote l ON l.lote_id = pl.lote_id
+  JOIN sigat.planificacion p ON p.plan_id = pl.plan_id
  WHERE pl.plan_id = :plan
  ORDER BY l.lote_codigo NULLS LAST, pl.lote_id
 """
@@ -128,6 +137,37 @@ SELECT pl.lote_id, l.lote_codigo, pl.plal_sync_id, pl.plal_estado, pl.plal_obser
             {"plan": plan_id},
         )
         return [dict(f) for f in filas.mappings()]
+
+    async def resultado_por_sync_id(self, sync_id: UUID) -> dict[str, Any] | None:
+        """Resultado que la operación offline pretende resolver (registro_id = plal_sync_id)."""
+        fila = await self._con.execute(
+            text(
+                """
+SELECT pl.plan_id, pl.lote_id, pl.plal_estado, pl.plal_observacion, pl.visi_id
+  FROM sigat.planificacion_lote pl
+ WHERE pl.plal_sync_id = :sync
+"""
+            ),
+            {"sync": sync_id},
+        )
+        encontrada = fila.mappings().first()
+        return dict(encontrada) if encontrada is not None else None
+
+    async def visita_del_tecnico(self, visi_id: UUID, usua_id: int) -> bool:
+        """La visita que respalda un resultado debe ser del técnico que lo registra."""
+        return bool(
+            await self._con.scalar(
+                text(
+                    """
+SELECT EXISTS (
+       SELECT 1 FROM sigat.visita v
+        WHERE v.visi_id = :visi AND v.usua_id = :usua
+)
+"""
+                ),
+                {"visi": visi_id, "usua": usua_id},
+            )
+        )
 
     async def agronomo_del_predio(self, usua_id: int, plan_id: UUID) -> bool:
         """Algún lote de la planificación es de un predio al que el usuario tiene acceso."""
@@ -195,10 +235,14 @@ UPDATE sigat.planificacion
         observacion: str | None,
         visi_id: UUID | None,
         oper_id: int | None,
+        trabajo_en: datetime | None = None,
     ) -> bool:
         """UPDATE planificacion_lote con plal_estado, plal_observacion, visi_id, oper_id.
-        Si ya no quedan lotes pendientes en la actividad, actualiza la actividad a 'completada'.
-        Devuelve True si la actividad quedó completada."""
+
+        ``plal_trabajo_en`` guarda cuándo se hizo el trabajo (reloj del dispositivo en el sync;
+        la hora del servidor en línea) y ``plal_resuelta_en`` lo confirma el servidor.
+        Devuelve True si el resultado se aplicó y False si el lote ya estaba resuelto.
+        Si no quedan lotes pendientes en la actividad, la actividad pasa a 'completada'."""
         async with self._con.begin_nested():
             res = await self._con.execute(
                 text(
@@ -207,7 +251,8 @@ UPDATE sigat.planificacion_lote
    SET plal_estado = :estado,
        plal_observacion = :observacion,
        visi_id = :visi_id,
-       plal_oper_id = :oper_id
+       plal_oper_id = :oper_id,
+       plal_trabajo_en = COALESCE(:trabajo, now())
  WHERE plan_id = :plan
    AND lote_id = :lote
    AND plal_estado = 'pendiente'
@@ -220,6 +265,7 @@ UPDATE sigat.planificacion_lote
                     "observacion": observacion,
                     "visi_id": visi_id,
                     "oper_id": oper_id,
+                    "trabajo": trabajo_en,
                 },
             )
             if res.rowcount == 0:
@@ -248,8 +294,7 @@ UPDATE sigat.planificacion
                     ),
                     {"plan": plan_id},
                 )
-                return True
-            return False
+            return True
 
     async def resumen_tecnico(self, usua_id: int, hoy: date, zona: str) -> dict[str, Any]:
         """Bloque ``tecnico`` de GET /yo/inicio.

@@ -6961,6 +6961,12 @@
             "title": "Evidencias",
             "type": "integer"
           },
+          "fuera_de_fecha": {
+            "default": false,
+            "description": "El trabajo quedó fuera del rango de fechas de la actividad. Solo se advierte: no bloquea el registro ni impide completar la actividad.",
+            "title": "Fuera De Fecha",
+            "type": "boolean"
+          },
           "lote_codigo": {
             "anyOf": [
               {
@@ -7000,6 +7006,7 @@
                 "type": "null"
               }
             ],
+            "description": "Momento en que el servidor confirmó el resultado.",
             "title": "Plal Resuelta En"
           },
           "plal_sync_id": {
@@ -7007,6 +7014,19 @@
             "format": "uuid",
             "title": "Plal Sync Id",
             "type": "string"
+          },
+          "plal_trabajo_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Momento en que se hizo el trabajo (reloj del dispositivo en el sync).",
+            "title": "Plal Trabajo En"
           },
           "visi_id": {
             "anyOf": [
@@ -7027,7 +7047,6 @@
           "plal_sync_id",
           "plal_estado",
           "plal_observacion",
-          "plal_resuelta_en",
           "visi_id",
           "evidencias"
         ],
