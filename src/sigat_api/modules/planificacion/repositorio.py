@@ -143,7 +143,7 @@ SELECT pl.lote_id, l.lote_codigo, pl.plal_sync_id, pl.plal_estado, pl.plal_obser
         fila = await self._con.execute(
             text(
                 """
-SELECT pl.plan_id, pl.lote_id, pl.plal_estado, pl.plal_observacion, pl.visi_id
+SELECT pl.plan_id, pl.lote_id, pl.plal_estado, pl.plal_observacion, pl.visi_id, pl.plal_oper_id
   FROM sigat.planificacion_lote pl
  WHERE pl.plal_sync_id = :sync
 """

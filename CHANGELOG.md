@@ -7,6 +7,14 @@ Los comentarios inline del código solo documentan el *por qué* inmediato de un
 (SQLSTATE, regla de BD, decisión de seguridad). La rationale de nivel sprint y los
 pendientes viven aquí, no en el código.
 
+## Sprint 4 · Resultado de lote por sincronización
+
+- `ServicioPlanificacion.aplicar_resultado_lote` deja de lanzar `NoImplementado` y aplica la operación offline de la entidad `planificacion_lote` usando su registro lógico (`plal_sync_id`), guardando `plal_trabajo_en` (momento del trabajo) y exponiendo `fuera_de_fecha` como advertencia sin bloqueo.
+- Mismas reglas que el envío en línea: solo el técnico destinatario, actividad pendiente, lote sin resolver antes y justificación obligatoria cuando la actividad no se ejecutó; se permite visita de respaldo también en `no_ejecutada` (migración `0009`).
+- Un reenvío de la misma operación responde `IDEMPOTENTE_REPETIDA` sin volver a escribir; un conflicto desde otro dispositivo devuelve `RECHAZADA` con `LOTE_YA_RESUELTO`.
+- Pruebas: `tests/modules/planificacion/test_servicio_planificacion.py` y `tests/modules/planificacion/test_reglas.py`.
+- **Pendiente en el móvil:** la cola local todavía guarda solo nombre de lote y estado, sin `plan_id` ni `plal_sync_id`, así que aún no puede emitir esta operación; el envío en línea ya funcionaba.
+
 ## Pendientes técnicos
 
 Extraídos del código en el cierre del Sprint 2 backend (seguían siendo comentarios
@@ -158,3 +166,19 @@ afirmar «el código es un stub», no la regla.
   `tests/modules/sincronizacion/test_reglas.py` (idempotencia, huella inválida, no leída
   frente a cero, corrección sin sobrescribir, error aislado por operación) y en
   `test_huella.py` (vectores compartidos con el móvil).
+
+## Despliegue en Coolify
+
+- **`Dockerfile` corregido**: ya no copia `README.md` (fue eliminado del repo en
+  `b38f3d7`). Sin este fix, cualquier build de `develop` o de una rama posterior
+  fallaba en el primer `COPY`.
+- **`docker/entrypoint.sh`**: ejecuta `alembic upgrade head` solo con
+  `RUN_MIGRATIONS=1`. Por defecto no migra: en Coolify se usa un
+  *pre-deployment command* una vez por release. Es la única variable sin prefijo
+  `SIGAT_`; la lee el entrypoint, no la aplicación.
+- **CI**: nuevo job `docker` que construye la imagen y comprueba que arranca y
+  responde `/api/v1/salud`. El job de Python no detectaba un Dockerfile roto.
+- **`docker-compose.yml`**: la base de desarrollo se publica en
+  `127.0.0.1:5434`, no en todas las interfaces.
+- **`DESPLIEGUE.md`**: runbook de Coolify (variables `SIGAT_*`, migraciones,
+  dominios/TLS, backups, smoke tests y errores típicos).

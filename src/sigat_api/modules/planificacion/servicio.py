@@ -289,7 +289,7 @@ class ServicioPlanificacion:
 
         No bloquea por fechas: el detalle expone ``fuera_de_fecha`` y solo se advierte. Ante un
         conflicto entre dispositivos gana lo que ya aceptó el servidor: ``LOTE_YA_RESUELTO``.
-        El reenvío idéntico lo resuelve Sincronización antes de llegar aquí."""
+        Un reenvío de la misma operación se informa como repetido sin volver a escribir."""
         fila = await self._repo.resultado_por_sync_id(op.registro_id)
         if fila is None:
             return _rechazo(
@@ -338,6 +338,8 @@ class ServicioPlanificacion:
                 "SOLO_ACTIVIDAD_TECNICO",
             )
         if fila["plal_estado"] != "pendiente":
+            if fila.get("plal_oper_id") == op.oper_id:
+                return ResultadoAplicacion(ClasificacionOperacion.ALTA_NUEVA, codigo="IDEMPOTENTE_REPETIDA")
             return _rechazo("El lote ya tiene un resultado registrado.", "LOTE_YA_RESUELTO")
         if plan["plan_estado"] != EstadoPlanificacion.PENDIENTE:
             return _rechazo(

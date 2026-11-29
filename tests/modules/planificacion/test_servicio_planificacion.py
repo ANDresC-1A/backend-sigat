@@ -185,6 +185,7 @@ class RepoFalso:
                         "plal_estado": res["plal_estado"],
                         "plal_observacion": res["plal_observacion"],
                         "visi_id": res["visi_id"],
+                        "plal_oper_id": self.oper_ids.get(res["lote_id"]),
                     }
         return None
 
@@ -1069,3 +1070,16 @@ async def test_actividades_tecnico_cursor_invalido_da_400() -> None:
     repo = RepoFalso()
     with pytest.raises(CursorInvalido):
         await servicio(repo).actividades_tecnico(AGRONOMO, None, None, "invalido!!")
+
+
+@pytest.mark.regla
+async def test_aplicar_resultado_lote_offline_reenvio_misma_operacion_es_idempotente() -> None:
+    repo = repo_actividad_tecnico()
+    operacion = _operacion({"plal_estado": "ejecutada"}, oper_id=501)
+    await servicio(repo).aplicar_resultado_lote(TECNICO, operacion)
+
+    repetido = await servicio(repo).aplicar_resultado_lote(TECNICO, operacion)
+
+    assert repetido.clasificacion == ClasificacionOperacion.ALTA_NUEVA
+    assert repetido.codigo == "IDEMPOTENTE_REPETIDA"
+    assert len(repo.resultados_registrados) == 1
