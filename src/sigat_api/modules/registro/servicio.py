@@ -103,6 +103,12 @@ class ServicioRegistro:
         datos = dict(anterior)
         datos.update({k: v for k, v in op.datos.items() if k in anterior or k in _DATOS_LECTURA})
 
+        # RF-012 en el servidor: la comparación trampa–lote la decide el backend, no el
+        # dispositivo. False = la trampa no pertenece a ninguno de los lotes de la visita
+        # (advertencia, no bloquea; v_registro_campo.lo_visita_la cuenta trampas fuera).
+        visi_id = UUID(str(op.datos["visi_id"]))
+        coincide_lote = pertenencia.lote_id in await self._repo.visita_lotes(visi_id)
+
         fila: dict[str, object] = {
             **datos,
             "lect_registro_id": op.registro_id,
@@ -117,6 +123,7 @@ class ServicioRegistro:
         }
         if fila.get("ubic_id") is None:
             fila["ubic_id"] = pertenencia.ubic_id
+        fila["lect_coincide_lote"] = coincide_lote  # el del dispositivo se ignora (RF-012)
         fila["lect_anulada"] = op.accion == AccionSync.ANULAR
         if op.accion == AccionSync.ANULAR:
             fila["lect_motivo_anulacion"] = op.datos.get("lect_motivo_anulacion")
@@ -507,7 +514,7 @@ _DATOS_LECTURA = frozenset(
         "atra_id",
         "lect_observaciones",
         "lect_precision_m",
-        "lect_coincide_lote",
+        # lect_coincide_lote NO viene del dispositivo: lo calcula el servidor (RF-012).
         "lect_motivo_correccion",
     }
 )

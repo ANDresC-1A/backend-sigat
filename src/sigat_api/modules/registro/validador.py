@@ -83,11 +83,12 @@ class ValidadorInvariantes:
 
         pertenencia = await self._configuracion.pertenencia_trampa(tram_id, op.t_observacion)
         if pertenencia is None or pertenencia.lote_id is None:
+            # Sin lote vigente no hay dónde atribuir la lectura (ni periodo ni MTD): sí bloquea.
             return MotivoRechazo.TRAMPA_NO_PERTENECE_AL_LOTE
         if not pertenencia.lote_activo:
             return MotivoRechazo.LOTE_INACTIVO
-        if pertenencia.lote_id not in await self._repo.visita_lotes(visi_id):
-            return MotivoRechazo.TRAMPA_NO_PERTENECE_AL_LOTE
+        # RF-012: si la trampa pertenece a un lote distinto de los de la visita NO se bloquea;
+        # el servidor lo deja marcado en lect_coincide_lote (ver servicio._aplicar_lectura).
         if not await self._configuracion.lote_visible(actor.usua_id, pertenencia.lote_id):
             return MotivoRechazo.SIN_PERMISO_SOBRE_LOTE
 

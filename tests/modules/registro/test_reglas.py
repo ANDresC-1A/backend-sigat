@@ -265,15 +265,34 @@ async def test_registro_07() -> None:
     validador = ValidadorInvariantes(configuracion, repo)  # type: ignore[arg-type]
     op = _operacion()
 
+    # Sin lote vigente no hay dónde atribuir la lectura: sigue bloqueando.
     configuracion.pertenencia = PertenenciaTrampa(
         tram_id=TRAMPA, ubic_id=None, lote_id=None, pred_id=PREDIO, lote_activo=True
     )
     assert await validador.validar(op, AHORA, _actor()) is MotivoRechazo.TRAMPA_NO_PERTENECE_AL_LOTE
 
+    # Trampa de un lote distinto de los de la visita: RF-012 advierte, no bloquea.
     configuracion.pertenencia = PertenenciaTrampa(
         tram_id=TRAMPA, ubic_id=9, lote_id=LOTE + 1, pred_id=PREDIO, lote_activo=True
     )
-    assert await validador.validar(op, AHORA, _actor()) is MotivoRechazo.TRAMPA_NO_PERTENECE_AL_LOTE
+    assert await validador.validar(op, AHORA, _actor()) is None
+
+
+@pytest.mark.regla
+async def test_lect_coincide_lote_lo_calcula_el_servidor() -> None:
+    """RF-012: el servidor compara trampa–lote y pisa el valor que mande el dispositivo."""
+    servicio, repo, configuracion = _servicio()
+    await servicio.aplicar(_actor(), _operacion(datos=_datos_lectura(lect_coincide_lote=False)))
+    assert repo.lecturas[0]["lect_coincide_lote"] is True
+
+    # La trampa pertenece a otro lote -> no coincide (advertencia, la lectura se guarda).
+    repo.lecturas.clear()
+    configuracion.pertenencia = PertenenciaTrampa(
+        tram_id=TRAMPA, ubic_id=9, lote_id=LOTE + 1, pred_id=PREDIO, lote_activo=True
+    )
+    resultado = await servicio.aplicar(_actor(), _operacion(datos=_datos_lectura(lect_coincide_lote=True)))
+    assert resultado.clasificacion is ClasificacionOperacion.ALTA_NUEVA
+    assert repo.lecturas[0]["lect_coincide_lote"] is False
 
 
 @pytest.mark.regla
