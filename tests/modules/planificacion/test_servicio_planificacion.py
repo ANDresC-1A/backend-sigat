@@ -7,13 +7,13 @@ from uuid import UUID
 
 import pytest
 
+from sigat_api.compartido.contratos import OperacionCampo
 from sigat_api.compartido.errores import (
     Conflicto,
     NoEncontrado,
     Prohibido,
     ReglaNegocio,
 )
-from sigat_api.compartido.contratos import OperacionCampo
 from sigat_api.compartido.tipos import (
     AccionSync,
     Actor,
@@ -939,9 +939,7 @@ async def test_sync_resultado_lote_de_otro_tecnico_se_rechaza() -> None:
     repo = _repo_con_dos_lotes()
     otro = Actor(usua_id=99, rol=RolCodigo.TECNICO, disp_id=None, cliente=Cliente.MOVIL)
 
-    resultado = await servicio(repo).aplicar_resultado_lote(
-        otro, _operacion({"plal_estado": "ejecutada"})
-    )
+    resultado = await servicio(repo).aplicar_resultado_lote(otro, _operacion({"plal_estado": "ejecutada"}))
 
     assert resultado.clasificacion == ClasificacionOperacion.RECHAZADA
     assert resultado.codigo == "PLANIFICACION_NO_ENCONTRADA"
@@ -967,9 +965,7 @@ async def test_sync_resultado_lote_ya_resuelto_se_rechaza() -> None:
     repo.resultados[PLAN][0]["plal_estado"] = "ejecutada"
     repo.oper_por_sync[SYNC_LOTE] = 900
 
-    resultado = await servicio(repo).aplicar_resultado_lote(
-        TECNICO, _operacion({"plal_estado": "ejecutada"})
-    )
+    resultado = await servicio(repo).aplicar_resultado_lote(TECNICO, _operacion({"plal_estado": "ejecutada"}))
 
     assert resultado.clasificacion == ClasificacionOperacion.RECHAZADA
     assert resultado.codigo == "LOTE_YA_RESUELTO"

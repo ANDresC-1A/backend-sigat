@@ -341,9 +341,7 @@ class ServicioPlanificacion:
 
         if fila["plal_estado"] != "pendiente":
             if fila["plal_oper_id"] == op.oper_id:
-                return ResultadoAplicacion(
-                    ClasificacionOperacion.ALTA_NUEVA, codigo="IDEMPOTENTE_REPETIDA"
-                )
+                return ResultadoAplicacion(ClasificacionOperacion.ALTA_NUEVA, codigo="IDEMPOTENTE_REPETIDA")
             return ResultadoAplicacion(
                 ClasificacionOperacion.RECHAZADA,
                 motivo="El lote ya tiene un resultado registrado.",
@@ -361,9 +359,7 @@ class ServicioPlanificacion:
         )
         if not completada:
             return ResultadoAplicacion(ClasificacionOperacion.ALTA_NUEVA)
-        return ResultadoAplicacion(
-            ClasificacionOperacion.ALTA_NUEVA, codigo="ACTIVIDAD_COMPLETADA"
-        )
+        return ResultadoAplicacion(ClasificacionOperacion.ALTA_NUEVA, codigo="ACTIVIDAD_COMPLETADA")
 
     async def destinatarios(self, actor: Actor, tipo: str) -> list[e.Destinatario]:
         """Usuarios activos del tipo pedido con acceso a algún predio del agrónomo."""
