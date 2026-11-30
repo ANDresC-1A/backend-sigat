@@ -3070,6 +3070,13 @@
             ],
             "title": "Lect Coincide Lote"
           },
+          "lect_especies": {
+            "items": {
+              "$ref": "#/components/schemas/ConteoEspecie"
+            },
+            "title": "Lect Especies",
+            "type": "array"
+          },
           "lect_especimenes": {
             "anyOf": [
               {

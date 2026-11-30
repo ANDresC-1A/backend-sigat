@@ -1,11 +1,12 @@
 """Contrato HTTP del núcleo de registro e historial."""
 
+import json
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from sigat_api.compartido.esquemas import Esquema
 from sigat_api.compartido.tipos import AccionSync, EstadoRevision, EstadoRevisionLectura, Linaje
@@ -34,6 +35,11 @@ class Visita(Esquema):
 
 
 # ------------------------------------------------------------------ lecturas
+class ConteoEspecie(Esquema):
+    espm_id: int = Field(..., gt=0)
+    lect_conteo: int = Field(..., gt=0)
+
+
 class Lectura(Esquema):
     """Versión de ``lectura_trampa`` (por defecto la vigente: v_lectura_vigente)."""
 
@@ -47,6 +53,7 @@ class Lectura(Esquema):
     ubic_id: int | None
     lect_leida: bool
     lect_especimenes: int | None
+    lect_especies: list[ConteoEspecie] = Field(default_factory=list)
     lect_justificacion: str | None
     cond_id: int
     condicion: str
@@ -77,6 +84,11 @@ class Lectura(Esquema):
     )
     evidencias: int = 0
 
+    @field_validator("lect_especies", mode="before")
+    @classmethod
+    def decodificar_especies(cls, valor: Any) -> Any:
+        return json.loads(valor) if isinstance(valor, str) else valor
+
 
 class VisitaDetalle(Visita):
     lecturas: list[Lectura]
@@ -100,11 +112,6 @@ class HistorialVersiones(Esquema):
     registro_id: UUID
     t_observacion: datetime
     versiones: list[VersionRegistro]
-
-
-class ConteoEspecie(Esquema):
-    espm_id: int = Field(..., gt=0)
-    lect_conteo: int = Field(..., gt=0)
 
 
 class CorreccionLectura(Esquema):

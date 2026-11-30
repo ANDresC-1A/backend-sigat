@@ -200,6 +200,7 @@ VALUES (999, 11, 1, 999, '2026-03-08', '2026-03-14')
                 )
                 assert resultado.lect_version == 3
                 assert resultado.lect_especimenes == 3
+                assert [(d.espm_id, d.lect_conteo) for d in resultado.lect_especies] == [(especie, 3)]
                 assert (
                     await con.scalar(
                         text("SELECT lect_conteo FROM sigat.lectura_trampa_especie WHERE lect_id = :id"),
@@ -301,6 +302,21 @@ SELECT espm_id, indi_moscas FROM sigat.v_mtd_vigente WHERE peri_id = 999
                     )
                 ).all()
                 assert dict(resultado) == {None: 2, 1: 2, 999: 2}
+                assert (
+                    await con.scalar(
+                        text("SELECT count(*) FROM sigat.v_mtd_serie_lote_especie WHERE peri_id = 999")
+                    )
+                    == 2
+                )
+                assert (
+                    await con.scalar(
+                        text(
+                            "SELECT sum(lect_conteo) FROM sigat.v_desglose_lectura_especie "
+                            "WHERE lect_id IN (SELECT lect_id FROM sigat.v_lectura_vigente WHERE tram_id = 1)"
+                        )
+                    )
+                    == 4
+                )
                 await transaccion.rollback()
         finally:
             await motor.dispose()

@@ -105,6 +105,9 @@ _SELECT_REVISION = (
 _SELECT_LECTURA = """
 SELECT l.lect_id, l.lect_registro_id, l.lect_version, l.visi_id, l.tram_id, t.tram_codigo,
        ub.lote_id, l.ubic_id, l.lect_leida, l.lect_especimenes, l.lect_justificacion,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('espm_id', d.lect_espm_id, 'lect_conteo', d.lect_conteo)
+                                  ORDER BY d.lect_espm_id)
+                   FROM sigat.lectura_trampa_especie d WHERE d.lect_id = l.lect_id), '[]'::jsonb) AS lect_especies,
        l.cond_id, c.cond_descripcion AS condicion,
        l.lect_fecha_cambio_cuerpo, l.lect_fecha_cambio_atrayente, l.atra_id, l.lect_observaciones,
        ST_Y(l.lect_geom)::numeric AS latitud, ST_X(l.lect_geom)::numeric AS longitud,
@@ -597,6 +600,9 @@ SELECT l.lect_version AS version, l.lect_anulada AS anulada,
        jsonb_build_object(
     'tram_id', l.tram_id, 'ubic_id', l.ubic_id, 'lect_leida', l.lect_leida,
     'lect_especimenes', l.lect_especimenes, 'lect_justificacion', l.lect_justificacion,
+    'lect_especies', COALESCE((SELECT jsonb_agg(jsonb_build_object('espm_id', d.lect_espm_id,
+                                  'lect_conteo', d.lect_conteo) ORDER BY d.lect_espm_id)
+                                 FROM sigat.lectura_trampa_especie d WHERE d.lect_id = l.lect_id), '[]'::jsonb),
     'cond_id', l.cond_id, 'condicion', c.cond_descripcion,
     'lect_fecha_cambio_cuerpo', l.lect_fecha_cambio_cuerpo,
     'lect_fecha_cambio_atrayente', l.lect_fecha_cambio_atrayente, 'atra_id', l.atra_id,
