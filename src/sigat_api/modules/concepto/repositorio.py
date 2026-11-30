@@ -140,6 +140,28 @@ SELECT s.peri_id, s.peri_inicio, s.peri_fin, s.mtd, s.indi_moscas AS moscas, s.i
             _PERIODO + " WHERE p.lote_id = :lote ORDER BY p.peri_inicio, p.peri_id", {"lote": lote_id}
         )
 
+    async def serie_especies(
+        self, lote_id: int, desde: date | None, hasta: date | None
+    ) -> list[dict[str, Any]]:
+        """Índices vigentes por especie de un lote cuya visibilidad ya se comprobó."""
+        return await self._filas(
+            """
+SELECT p.peri_id, p.peri_inicio, p.peri_fin, i.espm_id, e.espm_descripcion AS especie,
+       i.indi_valor AS mtd, i.indi_moscas AS moscas, i.indi_trampas AS trampas,
+       i.indi_dias_exposicion AS dias_exposicion, i.indi_umbral_aplicado AS umbral,
+       i.indi_resultado_contraste AS contraste, es.esce_descripcion AS escenario
+  FROM sigat.periodo_trampeo p
+  JOIN sigat.v_mtd_vigente i ON i.peri_id = p.peri_id
+  JOIN sigat.especie_mosca e ON e.espm_id = i.espm_id
+  LEFT JOIN sigat.escenario_trampeo es ON es.esce_id = i.esce_id
+ WHERE p.lote_id = :lote
+   AND (CAST(:desde AS date) IS NULL OR p.peri_fin >= CAST(:desde AS date))
+   AND (CAST(:hasta AS date) IS NULL OR p.peri_inicio <= CAST(:hasta AS date))
+ ORDER BY p.peri_inicio, p.peri_id, e.espm_descripcion, e.espm_id
+""",
+            {"lote": lote_id, "desde": desde, "hasta": hasta},
+        )
+
     async def ultimo_mtd_visibles(self, usua_id: int) -> float | None:
         """Bloque ``productor`` de GET /yo/inicio: MTD del periodo más reciente entre los
         lotes visibles del usuario (None si aún no hay periodos con MTD)."""
