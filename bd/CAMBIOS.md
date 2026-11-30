@@ -203,6 +203,12 @@ Ejecuta `bd/sql/17_vistas_informe_local.sql`, también incluido en `00_instalar_
 - Las vistas **no** son un mecanismo de autorización: devuelven todas las filas. El backend debe consultar solo con el filtro del usuario del token.
 - `downgrade` elimina las cuatro vistas y restaura la función sin la guarda (cuerpo de `04_funciones.sql` de la revisión 0001).
 
+### Revisión `0010` — Desglose de lecturas por especie
+
+- Crea `lectura_trampa_especie` con conteos positivos por especie y versión de lectura.
+- No modifica lecturas históricas. Sus totales sin desglose se interpretarán como capturas de *Ceratitis capitata* al calcular el MTD.
+- El desglose es inmutable; la reversión se rechaza si ya existen filas, para evitar pérdida de datos.
+
 ### Revisión `0009` — Planificación offline por lote y comentario RF-012
 
 Ejecuta `bd/sql/18_sprint4_especie_planificacion.sql`, también incluido en `00_instalar_todo.sql`. Permite registrar cuándo se ejecutó realmente el trabajo en campo, habilita el respaldo con visita en resultados `no_ejecutada` y actualiza el comentario de `lect_coincide_lote`.
