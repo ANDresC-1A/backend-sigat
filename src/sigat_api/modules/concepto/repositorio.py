@@ -157,18 +157,13 @@ SELECT s.peri_id, s.peri_inicio, s.peri_fin, s.mtd, s.indi_moscas AS moscas, s.i
         """Índices vigentes por especie de un lote cuya visibilidad ya se comprobó."""
         return await self._filas(
             """
-SELECT p.peri_id, p.peri_inicio, p.peri_fin, i.espm_id, e.espm_descripcion AS especie,
-       i.indi_valor AS mtd, i.indi_moscas AS moscas, i.indi_trampas AS trampas,
-       i.indi_dias_exposicion AS dias_exposicion, i.indi_umbral_aplicado AS umbral,
-       i.indi_resultado_contraste AS contraste, es.esce_descripcion AS escenario
-  FROM sigat.periodo_trampeo p
-  JOIN sigat.v_mtd_vigente i ON i.peri_id = p.peri_id
-  JOIN sigat.especie_mosca e ON e.espm_id = i.espm_id
-  LEFT JOIN sigat.escenario_trampeo es ON es.esce_id = i.esce_id
- WHERE p.lote_id = :lote
-   AND (CAST(:desde AS date) IS NULL OR p.peri_fin >= CAST(:desde AS date))
-   AND (CAST(:hasta AS date) IS NULL OR p.peri_inicio <= CAST(:hasta AS date))
- ORDER BY p.peri_inicio, p.peri_id, e.espm_descripcion, e.espm_id
+SELECT peri_id, peri_inicio, peri_fin, espm_id, especie, mtd, moscas, trampas,
+       dias_exposicion, umbral, contraste, escenario
+  FROM sigat.v_mtd_serie_lote_especie
+ WHERE lote_id = :lote
+   AND (CAST(:desde AS date) IS NULL OR peri_fin >= CAST(:desde AS date))
+   AND (CAST(:hasta AS date) IS NULL OR peri_inicio <= CAST(:hasta AS date))
+ ORDER BY peri_inicio, peri_id, especie, espm_id
 """,
             {"lote": lote_id, "desde": desde, "hasta": hasta},
         )

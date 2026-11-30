@@ -101,6 +101,8 @@ def test_actualizar_base_v9_existente_no_pierde_datos(h: SimpleNamespace) -> Non
         assert objetos_despues - objetos_antes == VISTAS_0004 | VISTAS_0008 | {
             ("BASE TABLE", "lectura_trampa_especie"),
             ("BASE TABLE", "periodo_mtd_estado"),
+            ("VIEW", "v_desglose_lectura_especie"),
+            ("VIEW", "v_mtd_serie_lote_especie"),
         }
         assert {o for o in objetos_despues if o[0] == "BASE TABLE"} == {
             o for o in objetos_antes if o[0] == "BASE TABLE"
@@ -111,7 +113,7 @@ def test_actualizar_base_v9_existente_no_pierde_datos(h: SimpleNamespace) -> Non
         # Volver a aplicar no cambia nada.
         r = h.alembic(nombre, "upgrade", "head")
         assert r.returncode == 0, r.stderr
-        assert h.consulta(nombre, "SELECT version_num FROM api.alembic_version") == [("0011",)]
+        assert h.consulta(nombre, "SELECT version_num FROM api.alembic_version") == [("0012",)]
     finally:
         h.borrar_bd(nombre)
 
@@ -147,6 +149,8 @@ def test_downgrade_no_borra_el_esquema_institucional(h: SimpleNamespace) -> None
         assert antes - despues == VISTAS_0004 | VISTAS_0008 | {
             ("BASE TABLE", "lectura_trampa_especie"),
             ("BASE TABLE", "periodo_mtd_estado"),
+            ("VIEW", "v_desglose_lectura_especie"),
+            ("VIEW", "v_mtd_serie_lote_especie"),
         }
         assert sum(1 for tipo, _ in despues if tipo == "BASE TABLE") == 74
     finally:

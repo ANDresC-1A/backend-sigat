@@ -203,6 +203,12 @@ Ejecuta `bd/sql/17_vistas_informe_local.sql`, también incluido en `00_instalar_
 - Las vistas **no** son un mecanismo de autorización: devuelven todas las filas. El backend debe consultar solo con el filtro del usuario del token.
 - `downgrade` elimina las cuatro vistas y restaura la función sin la guarda (cuerpo de `04_funciones.sql` de la revisión 0001).
 
+### Revisión `0012` — Vistas de especie
+
+- Publica `v_desglose_lectura_especie` y `v_mtd_serie_lote_especie` sin alterar la serie global.
+- Las vistas no sustituyen la comprobación de visibilidad del lote en los servicios de la API.
+- El `downgrade` elimina únicamente estas dos vistas.
+
 ### Revisión `0011` — Disponibilidad del MTD
 
 - Registra si el periodo tiene exposición calculable y oculta sus índices y conceptos vigentes cuando no la tiene, sin borrar su historia ni modificar restricciones de índices.

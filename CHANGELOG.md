@@ -12,7 +12,7 @@ pendientes viven aquí, no en el código.
 - Las lecturas admiten un desglose opcional de conteos positivos; las especies repetidas se suman y una corrección conserva una nueva versión del desglose.
 - El MTD global usa *Ceratitis capitata*, incluidas las lecturas históricas sin desglose. Se calculan además índices por especie con las mismas trampas y exposición, y solo el global determina el concepto.
 - Las lecturas efectivas definen los intervalos de exposición, con fracciones de día. El recálculo de periodos afectados ocurre en la transacción de escritura y conserva sus versiones y lecturas de respaldo.
-- Si no existe exposición calculable, el índice y el concepto vigentes no se muestran; su historial se conserva. Las migraciones `0010` y `0011` están descritas en `bd/CAMBIOS.md`.
+- Si no existe exposición calculable, el índice y el concepto vigentes no se muestran; su historial se conserva. Las migraciones `0010` a `0012` están descritas en `bd/CAMBIOS.md`.
 - El resumen del lote y `GET /lotes/{id}/mtd/especies` exponen los índices por especie. La corrección web admite el desglose.
 
 ## Sprint 4 · Resultado de lote por sincronización
