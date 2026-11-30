@@ -1,9 +1,11 @@
+import hashlib
+import json
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sigat_api.compartido.contratos import OperacionCampo, ResultadoAplicacion
-from sigat_api.compartido.errores import NoImplementado, Prohibido
+from sigat_api.compartido.errores import Prohibido
 from sigat_api.compartido.tipos import AccionSync, Actor, ClasificacionOperacion, EntidadSync, ResultadoSync
 from sigat_api.config import Configuracion
 from sigat_api.infra.reloj import Reloj
@@ -363,7 +365,26 @@ class RegistradorOperacionesEnLinea:
         datos: dict[str, object],
         t_captura: datetime,
     ) -> int:
-        raise NoImplementado("Operación en línea")
+        if actor.disp_id is None:
+            raise Prohibido("La sesión no tiene dispositivo registrado.", codigo="DISPOSITIVO_NO_REGISTRADO")
+        cliente_id = uuid4()
+        contenido = json.dumps(datos, sort_keys=True, default=str, ensure_ascii=False, separators=(",", ":"))
+        return await self._repo.insertar_operacion(
+            {
+                "disp_id": actor.disp_id,
+                "cliente_id": cliente_id,
+                "usua_id": actor.usua_id,
+                "entidad": entidad,
+                "accion": accion,
+                "registro_id": UUID(registro_id),
+                "version": version,
+                "hash": hashlib.sha256(contenido.encode("utf-8")).hexdigest(),
+                "clasificacion": ClasificacionOperacion.ALTA_NUEVA
+                if accion == "crear"
+                else ClasificacionOperacion.CORRECCION,
+                "t_captura": t_captura,
+            }
+        )
 
 
 class ServicioDispositivos:
