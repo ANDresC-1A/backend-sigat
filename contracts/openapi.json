@@ -1221,6 +1221,27 @@
         "title": "ConfirmacionRecuperacion",
         "type": "object"
       },
+      "ConteoEspecie": {
+        "additionalProperties": false,
+        "properties": {
+          "espm_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Espm Id",
+            "type": "integer"
+          },
+          "lect_conteo": {
+            "exclusiveMinimum": 0.0,
+            "title": "Lect Conteo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "espm_id",
+          "lect_conteo"
+        ],
+        "title": "ConteoEspecie",
+        "type": "object"
+      },
       "ConteoNoLeidas": {
         "additionalProperties": false,
         "properties": {
@@ -1249,6 +1270,20 @@
               }
             ],
             "title": "Cond Id"
+          },
+          "lect_especies": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ConteoEspecie"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lect Especies"
           },
           "lect_especimenes": {
             "minimum": 0.0,

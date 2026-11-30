@@ -4,6 +4,7 @@ from uuid import UUID
 from sigat_api.compartido.contratos import OperacionCampo
 from sigat_api.compartido.tipos import AccionSync, Actor, EntidadSync, Linaje
 from sigat_api.modules.registro.dominio import MotivoRechazo
+from sigat_api.modules.registro.especies import agrupar_especies
 from sigat_api.modules.registro.puertos import PuertoConfiguracion
 from sigat_api.modules.registro.repositorio import RepositorioRegistro
 
@@ -96,11 +97,24 @@ class ValidadorInvariantes:
         if periodo is None:
             return MotivoRechazo.FUERA_DE_PERIODO
 
+        especies = None
+        if "lect_especies" in datos:
+            try:
+                especies = agrupar_especies(datos["lect_especies"])
+            except ValueError:
+                return MotivoRechazo.VALOR_NO_VALIDO
+            if especies and not await self._repo.especies_validas(list(especies)):
+                return MotivoRechazo.VALOR_NO_VALIDO
+
         if leida:
             especimenes = datos.get("lect_especimenes")
+            if especies:
+                especimenes = sum(especies.values())
             if isinstance(especimenes, bool) or not isinstance(especimenes, int) or especimenes < 0:
                 return MotivoRechazo.VALOR_NO_VALIDO
         else:
+            if especies:
+                return MotivoRechazo.VALOR_NO_VALIDO
             if datos.get("lect_especimenes") is not None:
                 return MotivoRechazo.VALOR_NO_VALIDO
             justificacion = datos.get("lect_justificacion")

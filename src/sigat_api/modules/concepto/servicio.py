@@ -72,7 +72,9 @@ class ServicioConcepto:
         self._repo = repo
         self._zona = zona_horaria
 
-    async def reemitir(self, peri_id: int, indi_id: int, motivo: str) -> None:
+    async def reemitir(
+        self, peri_id: int, indi_id: int, motivo: str, fecha_observada: date | None = None
+    ) -> None:
         """Emite versión n+1 del concepto del periodo: ``apto`` (por_debajo_umbral), ``no_apto``
         (igual_o_superior_umbral) o ``no_emitido`` (sin_umbral). ``conc_fecha_efecto`` = fecha de
         observación del registro que lo disparó. Si el resultado no cambia, no crea versión."""
@@ -85,7 +87,7 @@ class ServicioConcepto:
         if vigente is not None and str(vigente) == resultado.value:
             return
 
-        fecha_efecto = datos.get("fecha_efecto")
+        fecha_efecto = fecha_observada or datos.get("fecha_efecto")
         if isinstance(fecha_efecto, datetime):
             fecha_efecto = fecha_efecto.date()
         elif not isinstance(fecha_efecto, date):
@@ -117,7 +119,7 @@ class ServicioConcepto:
         periodos = [e.PeriodoTrampeo(**p) for p in await self._repo.periodos(lote_id)]
         serie = [e.PuntoMtd(**p) for p in await self._repo.serie(actor.usua_id, lote_id, None, None)]
         especies = [e.PuntoMtdEspecie(**p) for p in await self._repo.serie_especies(lote_id, None, None)]
-        if serie:
+        if serie and fila.get("mtd") is not None:
             ultimo_periodo = max(serie, key=lambda p: (p.peri_fin, p.peri_id)).peri_id
             especies = [p for p in especies if p.peri_id == ultimo_periodo]
         else:

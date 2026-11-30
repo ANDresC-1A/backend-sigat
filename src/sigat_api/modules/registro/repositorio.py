@@ -232,6 +232,37 @@ class RepositorioRegistro:
         return filas[0] if filas else None
 
     # ------------------------------------------------------------------ escritura
+    async def especies_validas(self, ids: list[int]) -> bool:
+        cantidad = await self._con.scalar(
+            text(
+                "SELECT count(*) FROM sigat.especie_mosca WHERE espm_id = ANY(:ids) AND espm_tipo <> 'sin_captura'"
+            ),
+            {"ids": ids},
+        )
+        return bool(cantidad == len(ids))
+
+    async def especies_lectura(self, registro_id: UUID) -> dict[int, int]:
+        filas = await self._filas(
+            """SELECT e.lect_espm_id, e.lect_conteo
+                 FROM sigat.lectura_trampa_especie e
+                 JOIN sigat.lectura_trampa l ON l.lect_id = e.lect_id
+                WHERE l.lect_registro_id = :registro
+                  AND l.lect_version = (SELECT max(lect_version) FROM sigat.lectura_trampa
+                                         WHERE lect_registro_id = :registro)""",
+            {"registro": registro_id},
+        )
+        return {int(f["lect_espm_id"]): int(f["lect_conteo"]) for f in filas}
+
+    async def insertar_especies(self, lect_id: UUID, especies: dict[int, int]) -> None:
+        for espm_id, conteo in especies.items():
+            await self._con.execute(
+                text(
+                    "INSERT INTO sigat.lectura_trampa_especie (lect_id, lect_espm_id, lect_conteo) "
+                    "VALUES (:lect_id, :espm_id, :conteo)"
+                ),
+                {"lect_id": lect_id, "espm_id": espm_id, "conteo": conteo},
+            )
+
     async def estado_previo(
         self,
         entidad: str,
@@ -408,7 +439,24 @@ SELECT *
         )
         if fila is None:
             return None
-        return {c: fila[c] for c in _COLUMNAS_LECTURA if c in fila}
+        return {c: fila[c] for c in _COLUMNAS_LECTURA | {"lect_t_observacion"} if c in fila}
+
+    async def lectura_por_registro(self, registro_id: UUID) -> dict[str, Any] | None:
+        return await self._fila(
+            _SELECT_LECTURA.format(origen="sigat.v_lectura_vigente")
+            + " WHERE l.lect_registro_id = :registro",
+            {"registro": registro_id},
+        )
+
+    async def bloquear_lectura(self, registro_id: UUID) -> None:
+        """Serializa correcciones del mismo registro lógico mediante su versión inicial."""
+        await self._con.execute(
+            text(
+                "SELECT lect_id FROM sigat.lectura_trampa WHERE lect_registro_id = :registro "
+                "AND lect_version = 1 FOR UPDATE"
+            ),
+            {"registro": registro_id},
+        )
 
     async def visita_existe(self, visi_id: UUID) -> bool:
         return bool(

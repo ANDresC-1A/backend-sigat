@@ -102,11 +102,17 @@ class HistorialVersiones(Esquema):
     versiones: list[VersionRegistro]
 
 
+class ConteoEspecie(Esquema):
+    espm_id: int = Field(..., gt=0)
+    lect_conteo: int = Field(..., gt=0)
+
+
 class CorreccionLectura(Esquema):
     """Agrónomo corrige el número de especímenes -> versión n+1 (ADR-03) con
     ``lect_motivo_correccion`` = motivo (BD v9). t_observacion NO cambia."""
 
     lect_especimenes: int = Field(..., ge=0)
+    lect_especies: list[ConteoEspecie] | None = None
     motivo: str = Field(..., min_length=10, max_length=500)
     cond_id: int | None = None
     lect_observaciones: str | None = Field(None, max_length=1000)

@@ -41,11 +41,17 @@ SELECT c.conc_id, c.lote_id, c.peri_id, c.conc_version, c.conc_resultado, c.conc
 # vigente de los registros versionados y descarta los anulados (no se inventan valores: sin datos,
 # NULL o 0).
 _RESUMEN = """
-SELECT r.lote_id, l.lote_descripcion, r.mtd, r.escenario, r.umbral, r.contraste, r.concepto,
+SELECT r.lote_id, l.lote_descripcion,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.mtd END AS mtd,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.escenario END AS escenario,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.umbral END AS umbral,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.contraste END AS contraste,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.concepto END AS concepto,
        r.inspecciones::int, r.aplicaciones::int, r.lecturas::int, r.especimenes::int,
        r.ultima_cosecha, r.hallazgos::int,
-       (SELECT c.conc_fecha_efecto FROM sigat.v_concepto_vigente c WHERE c.lote_id = r.lote_id
-         ORDER BY c.conc_fecha_efecto DESC, c.conc_id DESC LIMIT 1) AS concepto_fecha_efecto,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE
+         (SELECT c.conc_fecha_efecto FROM sigat.v_concepto_vigente c WHERE c.lote_id = r.lote_id
+           ORDER BY c.conc_fecha_efecto DESC, c.conc_id DESC LIMIT 1) END AS concepto_fecha_efecto,
        (SELECT count(*) FROM sigat.visita_lote vl JOIN sigat.visita v ON v.visi_id = vl.visi_id
          WHERE vl.lote_id = r.lote_id
            AND v.visi_t_inicio_obs >= date_trunc('month', now() AT TIME ZONE CAST(:zona AS text))
@@ -73,6 +79,11 @@ SELECT r.lote_id, l.lote_descripcion, r.mtd, r.escenario, r.umbral, r.contraste,
   FROM sigat.fn_lote_resumen_app(:u) r
   JOIN sigat.lote l ON l.lote_id = r.lote_id
   JOIN sigat.v_resumen_lote rl ON rl.lote_id = r.lote_id
+  LEFT JOIN LATERAL (
+      SELECT e.peri_disponible AS disponible FROM sigat.periodo_trampeo p
+      LEFT JOIN sigat.periodo_mtd_estado e ON e.peri_id = p.peri_id
+      WHERE p.lote_id = r.lote_id ORDER BY p.peri_fin DESC, p.peri_id DESC LIMIT 1
+  ) estado ON true
  WHERE r.lote_id = :lote
 """
 
@@ -250,11 +261,6 @@ SELECT (SELECT fe.feno_descripcion FROM sigat.fenologia fe
                im.indi_id,
                im.indi_resultado_contraste AS contraste,
                COALESCE(
-                   (SELECT (lt.lect_t_observacion AT TIME ZONE pr.pred_zona_horaria)::date
-                      FROM sigat.lectura_trampa lt
-                     WHERE lt.oper_id = im.oper_id_disparador
-                     ORDER BY lt.lect_t_observacion DESC
-                     LIMIT 1),
                    (SELECT max((lt.lect_t_observacion AT TIME ZONE pr.pred_zona_horaria)::date)
                       FROM sigat.v_lectura_vigente lt
                       JOIN sigat.ubicacion_trampa u ON u.ubic_id = lt.ubic_id
