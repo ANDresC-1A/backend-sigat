@@ -33,14 +33,17 @@ Extraídos del código en el cierre del Sprint 2 backend (seguían siendo coment
    Quedan por registrar `reprocesar_periodo` →
    `sincronizacion.procesador.ProcesadorReproceso`, `verificar_archivo` →
    `imagenes.servicio.ServicioArchivos` y `enviar_correo` → `infra.correo.enviar`.
-2. **Bloques nulos del inicio** — `api/v1/rutas/yo.py`: los bloques `tecnico` /
-   `productor` / `agronomo` de `InicioResumen` van en `null` (nunca valores inventados)
-   hasta que sus módulos estén implementados.
+2. **Bloques del inicio** — `api/v1/rutas/yo.py`: los bloques `agronomo`, `tecnico` y
+   `productor` se calculan desde sus módulos; sin datos, sus campos van en `null` o 0
+   según el esquema (nunca valores inventados).
 3. **Indicadores de lote sin fuente en la BD** — `configuracion.servicio`: no existe
    vista ni función en la BD que calcule los campos obligatorios de `IndicadoresLote`;
    el bloque va en `null` (lo admite el esquema). Depende de la BD (ver `bd/CAMBIOS.md`).
 4. **Foto de perfil** — `identidad.servicio`: `foto_url=None` hasta que el módulo de
    imágenes implemente la URL firmada.
+5. **Cultivo del productor** — `GET /productor/cultivo` sigue respondiendo 501: el campo
+   obligatorio `lotes_revisados` no tiene definición oficial (informe de consumo §9.1.3 y §9.4).
+   Los demás datos ya se calculan en `ServicioConcepto.datos_cultivo`; falta solo esa definición.
 
 ## Reglas sin implementación (backlog de pruebas)
 
