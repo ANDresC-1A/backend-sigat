@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sigat_api.compartido.contratos import OperacionCampo, ResultadoAplicacion
 from sigat_api.compartido.errores import Conflicto, NoEncontrado, NoImplementado, ReglaNegocio
@@ -12,7 +12,8 @@ from sigat_api.modules.registro import dominio
 from sigat_api.modules.registro import esquemas as e
 from sigat_api.modules.registro.cursor import TAMANO_PAGINA, codificar, decodificar
 from sigat_api.modules.registro.dominio import MENSAJES, MotivoRechazo
-from sigat_api.modules.registro.puertos import PuertoConfiguracion, PuertoOperaciones
+from sigat_api.modules.registro.especies import agrupar_especies
+from sigat_api.modules.registro.puertos import PuertoConfiguracion, PuertoOperaciones, PuertoReproceso
 from sigat_api.modules.registro.repositorio import RepositorioRegistro
 from sigat_api.modules.registro.validador import ValidadorInvariantes
 
@@ -27,12 +28,14 @@ class ServicioRegistro:
         operaciones: PuertoOperaciones,
         configuracion: PuertoConfiguracion,
         reloj: Reloj,
+        reproceso: PuertoReproceso | None = None,
     ) -> None:
         self._repo = repo
         self._validador = validador
         self._operaciones = operaciones
         self._configuracion = configuracion
         self._reloj = reloj
+        self._reproceso = reproceso
 
     async def aplicar(self, actor: Actor, op: OperacionCampo) -> ResultadoAplicacion:
         ahora = self._reloj.ahora()
@@ -102,6 +105,21 @@ class ServicioRegistro:
             anterior = await self._repo.lectura_vigente(op.registro_id) or {}
         datos = dict(anterior)
         datos.update({k: v for k, v in op.datos.items() if k in anterior or k in _DATOS_LECTURA})
+        especies: dict[int, int] = {}
+        if "lect_especies" in op.datos:
+            especies = agrupar_especies(op.datos["lect_especies"])
+            if especies:
+                datos["lect_especimenes"] = sum(especies.values())
+        elif (
+            op.version > 1 and anterior and datos.get("lect_especimenes") == anterior.get("lect_especimenes")
+        ):
+            especies = await self._repo.especies_lectura(op.registro_id)
+
+        # RF-012 en el servidor: la comparación trampa–lote la decide el backend, no el
+        # dispositivo. False = la trampa no pertenece a ninguno de los lotes de la visita
+        # (advertencia, no bloquea; v_registro_campo.lo_visita_la cuenta trampas fuera).
+        visi_id = UUID(str(op.datos["visi_id"]))
+        coincide_lote = pertenencia.lote_id in await self._repo.visita_lotes(visi_id)
 
         fila: dict[str, object] = {
             **datos,
@@ -117,13 +135,18 @@ class ServicioRegistro:
         }
         if fila.get("ubic_id") is None:
             fila["ubic_id"] = pertenencia.ubic_id
+        fila["lect_coincide_lote"] = coincide_lote  # el del dispositivo se ignora (RF-012)
         fila["lect_anulada"] = op.accion == AccionSync.ANULAR
         if op.accion == AccionSync.ANULAR:
             fila["lect_motivo_anulacion"] = op.datos.get("lect_motivo_anulacion")
         else:
             fila.pop("lect_motivo_anulacion", None)
 
-        await self._repo.insertar_version("lectura_trampa", fila)
+        lect_id = await self._repo.insertar_version("lectura_trampa", fila)
+        if especies and op.accion != AccionSync.ANULAR:
+            await self._repo.insertar_especies(lect_id, especies)
+        if self._reproceso is not None:
+            await self._reproceso.reprocesar_lectura(pertenencia.lote_id, op.t_observacion, op.oper_id)
         return ResultadoAplicacion(clasificacion)
 
     @staticmethod
@@ -158,8 +181,63 @@ class ServicioRegistro:
     async def corregir_lectura(self, actor: Actor, registro_id: UUID, s: e.CorreccionLectura) -> e.Lectura:
         """Agrónomo (web 'corregir', motivo obligatorio). Versión n+1 con mismo t_observacion y
         ``lect_motivo_correccion`` (BD v9); su operación es 'corregir' con el dispositivo web de la sesión.
-        Dispara el reproceso del periodo. El estado pasa a 'corregido' en v_lectura_revision."""
-        raise NoImplementado("Corregir lectura")
+        El estado pasa a 'corregido' en v_lectura_revision."""
+        if not await self._repo.lectura_visible(actor.usua_id, False, registro_id):
+            raise _lectura_no_encontrada()
+        await self._repo.bloquear_lectura(registro_id)
+        anterior = await self._repo.lectura_vigente(registro_id)
+        if anterior is None or anterior.get("lect_anulada"):
+            raise _lectura_no_encontrada()
+        if actor.disp_id is None:
+            raise ReglaNegocio(
+                "La sesión no tiene dispositivo registrado.", codigo="DISPOSITIVO_NO_REGISTRADO"
+            )
+        datos: dict[str, Any] = {
+            "visi_id": str(anterior["visi_id"]),
+            "tram_id": anterior["tram_id"],
+            "cond_id": s.cond_id if s.cond_id is not None else anterior["cond_id"],
+            "lect_leida": True,
+            "lect_especimenes": s.lect_especimenes,
+            "lect_motivo_correccion": s.motivo.strip(),
+        }
+        if s.lect_observaciones is not None:
+            datos["lect_observaciones"] = s.lect_observaciones
+        if s.lect_especies is not None:
+            datos["lect_especies"] = [especie.model_dump() for especie in s.lect_especies]
+        ahora = self._reloj.ahora()
+        version = int(anterior["lect_version"]) + 1
+        oper_id = await self._operaciones.registrar_operacion_en_linea(
+            actor,
+            EntidadSync.LECTURA_TRAMPA.value,
+            AccionSync.CORREGIR.value,
+            str(registro_id),
+            version,
+            datos,
+            ahora,
+        )
+        resultado = await self.aplicar(
+            actor,
+            OperacionCampo(
+                oper_id=oper_id,
+                cliente_id=uuid4(),
+                disp_id=actor.disp_id,
+                entidad=EntidadSync.LECTURA_TRAMPA,
+                accion=AccionSync.CORREGIR,
+                registro_id=registro_id,
+                version=version,
+                linaje=None,
+                t_observacion=anterior["lect_t_observacion"],
+                t_captura=ahora,
+                deriva_reloj_seg=None,
+                datos=datos,
+            ),
+        )
+        if resultado.clasificacion != ClasificacionOperacion.CORRECCION:
+            raise ReglaNegocio(resultado.motivo or "No se pudo corregir la lectura.", codigo=resultado.codigo)
+        lectura = await self._repo.lectura_por_registro(registro_id)
+        if lectura is None:
+            raise _lectura_no_encontrada()
+        return e.Lectura(**lectura)
 
     async def anular_lectura(self, actor: Actor, registro_id: UUID, s: e.AnulacionRegistro) -> e.Lectura:
         """Agrónomo (web 'rechazar'). Versión n+1 anulada; sale del MTD; dispara reproceso."""
@@ -416,6 +494,10 @@ class ServicioConsultaRegistro:
             **_visita(fila).model_dump(), lecturas=[e.Lectura(**lect) for lect in lecturas]
         )
 
+    async def ultima_visita(self, actor: Actor) -> datetime | None:
+        """Bloque ``productor`` de GET /yo/inicio: inicio de la última visita a lotes visibles."""
+        return await self._repo.ultima_visita_visible(actor.usua_id)
+
     async def lecturas(
         self,
         actor: Actor,
@@ -503,7 +585,7 @@ _DATOS_LECTURA = frozenset(
         "atra_id",
         "lect_observaciones",
         "lect_precision_m",
-        "lect_coincide_lote",
+        # lect_coincide_lote NO viene del dispositivo: lo calcula el servidor (RF-012).
         "lect_motivo_correccion",
     }
 )

@@ -52,7 +52,19 @@ class ResultadoLote(Esquema):
     )
     plal_estado: EstadoPlanLote
     plal_observacion: str | None
-    plal_resuelta_en: datetime | None
+    plal_resuelta_en: datetime | None = Field(
+        None, description="Momento en que el servidor confirmó el resultado."
+    )
+    plal_trabajo_en: datetime | None = Field(
+        None, description="Momento en que se hizo el trabajo (reloj del dispositivo en el sync)."
+    )
+    fuera_de_fecha: bool = Field(
+        False,
+        description=(
+            "El trabajo quedó fuera del rango de fechas de la actividad. Solo se advierte: "
+            "no bloquea el registro ni impide completar la actividad."
+        ),
+    )
     visi_id: UUID | None
     evidencias: int
 

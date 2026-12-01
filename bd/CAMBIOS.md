@@ -203,6 +203,33 @@ Ejecuta `bd/sql/17_vistas_informe_local.sql`, también incluido en `00_instalar_
 - Las vistas **no** son un mecanismo de autorización: devuelven todas las filas. El backend debe consultar solo con el filtro del usuario del token.
 - `downgrade` elimina las cuatro vistas y restaura la función sin la guarda (cuerpo de `04_funciones.sql` de la revisión 0001).
 
+### Revisión `0012` — Vistas de especie
+
+- Publica `v_desglose_lectura_especie` y `v_mtd_serie_lote_especie` sin alterar la serie global.
+- Las vistas no sustituyen la comprobación de visibilidad del lote en los servicios de la API.
+- El `downgrade` elimina únicamente estas dos vistas.
+
+### Revisión `0011` — Disponibilidad del MTD
+
+- Registra si el periodo tiene exposición calculable y oculta sus índices y conceptos vigentes cuando no la tiene, sin borrar su historia ni modificar restricciones de índices.
+- El `downgrade` elimina ese estado y restaura las vistas anteriores; los índices históricos vuelven a quedar visibles.
+
+### Revisión `0010` — Desglose de lecturas por especie
+
+- Crea `lectura_trampa_especie` con conteos positivos por especie y versión de lectura.
+- No modifica lecturas históricas. Sus totales sin desglose se interpretarán como capturas de *Ceratitis capitata* al calcular el MTD.
+- El desglose es inmutable; la reversión se rechaza si ya existen filas, para evitar pérdida de datos.
+
+### Revisión `0009` — Planificación offline por lote y comentario RF-012
+
+Ejecuta `bd/sql/18_sprint4_especie_planificacion.sql`, también incluido en `00_instalar_todo.sql`. Permite registrar cuándo se ejecutó realmente el trabajo en campo, habilita el respaldo con visita en resultados `no_ejecutada` y actualiza el comentario de `lect_coincide_lote`.
+
+- `planificacion_lote.plal_trabajo_en` (`timestamptz`, opcional): guarda el momento en que se hizo el trabajo (reloj del dispositivo en sincronización offline u hora del servidor en línea), mientras `plal_resuelta_en` conserva el momento de confirmación del servidor.
+- Se elimina la restricción `planificacion_lote_visita_solo_ejecutada` para permitir vincular una visita también en resultados `no_ejecutada`; la justificación obligatoria (`planificacion_lote_justifica_no_ejecutada`) se mantiene sin cambios.
+- Se actualiza `sigat.fn_planificacion_lote_resultado()` para admitir `plal_trabajo_en` en las listas de inmutabilidad y fijarlo al resolver el lote.
+- Se actualiza el comentario de `sigat.lectura_trampa.lect_coincide_lote` para reflejar que desde RF-012 el cálculo lo realiza el servidor y no el dispositivo.
+- `downgrade` restaura la versión 0008 del disparador y el comentario histórico, elimina `plal_trabajo_en` y vuelve a crear `planificacion_lote_visita_solo_ejecutada`.
+
 ### Consideraciones de revisión
 
 Las modificaciones de restricciones de `operacion_sync` en los ajustes v8 y v9 amplían los valores permitidos para incorporar nuevas entidades sincronizables. Como utilizan `DROP CONSTRAINT` seguido de `ADD CONSTRAINT`, deben contar con revisión técnica y aprobación del responsable de la base de datos antes de integrarse.

@@ -7,22 +7,35 @@ Los comentarios inline del código solo documentan el *por qué* inmediato de un
 (SQLSTATE, regla de BD, decisión de seguridad). La rationale de nivel sprint y los
 pendientes viven aquí, no en el código.
 
+## Sprint 4 · Captura por especie y MTD
+
+- Las lecturas admiten un desglose opcional de conteos positivos; las especies repetidas se suman y una corrección conserva una nueva versión del desglose.
+- El MTD global usa *Ceratitis capitata*, incluidas las lecturas históricas sin desglose. Se calculan además índices por especie con las mismas trampas y exposición, y solo el global determina el concepto.
+- Las lecturas efectivas definen los intervalos de exposición, con fracciones de día. El recálculo de periodos afectados ocurre en la transacción de escritura y conserva sus versiones y lecturas de respaldo.
+- Si no existe exposición calculable, el índice y el concepto vigentes no se muestran; su historial se conserva. Las migraciones `0010` a `0012` están descritas en `bd/CAMBIOS.md`.
+- El resumen del lote y `GET /lotes/{id}/mtd/especies` exponen los índices por especie. La corrección web admite el desglose.
+
+## Sprint 4 · Resultado de lote por sincronización
+
+- `ServicioPlanificacion.aplicar_resultado_lote` deja de lanzar `NoImplementado` y aplica la operación offline de la entidad `planificacion_lote` usando su registro lógico (`plal_sync_id`), guardando `plal_trabajo_en` (momento del trabajo) y exponiendo `fuera_de_fecha` como advertencia sin bloqueo.
+- Mismas reglas que el envío en línea: solo el técnico destinatario, actividad pendiente, lote sin resolver antes y justificación obligatoria cuando la actividad no se ejecutó; se permite visita de respaldo también en `no_ejecutada` (migración `0009`).
+- Un reenvío de la misma operación responde `IDEMPOTENTE_REPETIDA` sin volver a escribir; un conflicto desde otro dispositivo devuelve `RECHAZADA` con `LOTE_YA_RESUELTO`.
+- Pruebas: `tests/modules/planificacion/test_servicio_planificacion.py` y `tests/modules/planificacion/test_reglas.py`.
+- **Pendiente en el móvil:** la cola local todavía guarda solo nombre de lote y estado, sin `plan_id` ni `plal_sync_id`, así que aún no puede emitir esta operación; el envío en línea ya funcionaba.
+
 ## Pendientes técnicos
 
 Extraídos del código en el cierre del Sprint 2 backend (seguían siendo comentarios
 «PENDIENTE» en el fuente; aquí siguen siendo visibles sin ensuciar el código):
 
-1. **Worker de la cola (procrastinate)** — `src/sigat_api/worker.py` lanza
-   `NotImplementedError`. Tareas previstas: `reprocesar_periodo` →
-   `sincronizacion.procesador.ProcesadorReproceso`; `generar_paquete_campo` →
-   `configuracion.servicio.ServicioPaqueteCampo.generar`; `verificar_archivo` →
-   `imagenes.servicio.ServicioArchivos`; `enviar_correo` → `infra.correo.enviar`.
-   Arranque: `app.run_worker_async(concurrency=cfg.cola_concurrencia)`.
-2. **Bloques nulos del inicio** — `api/v1/rutas/yo.py`: el bloque `tecnico` de
-   `InicioResumen` va en `null` (nunca valores inventados) hasta que su módulo esté
-   implementado. El bloque `productor` ya se calcula (lotes, planificaciones por responder,
-   última visita), salvo `ultimo_mtd`, que va en `null`: no hay criterio aprobado para elegir
-   un MTD entre varios lotes del productor (pendiente del Owner).
+1. **Worker de la cola** — `src/sigat_api/worker.py` ya consume
+   `generar_paquete_campo` → `configuracion.servicio.ServicioPaqueteCampo.generar`.
+   Quedan por registrar `reprocesar_periodo` →
+   `sincronizacion.procesador.ProcesadorReproceso`, `verificar_archivo` →
+   `imagenes.servicio.ServicioArchivos` y `enviar_correo` → `infra.correo.enviar`.
+2. **Bloques del inicio** — `api/v1/rutas/yo.py`: los bloques `agronomo`, `tecnico` y
+   `productor` se calculan desde sus módulos; sin datos, sus campos van en `null` o 0
+   según el esquema (nunca valores inventados).
 3. **Indicadores de lote sin fuente en la BD** — `configuracion.servicio`: no existe
    vista ni función en la BD que calcule los campos obligatorios de `IndicadoresLote`;
    el bloque va en `null` (lo admite el esquema). Depende de la BD (ver `bd/CAMBIOS.md`).
@@ -59,6 +72,30 @@ Corresponden a Sprints 3–5 del cronograma, no al Sprint 2:
 Para llevar cada skip a test real hay que **implementar el feature** (el test ya está
 diseñado: docstring con la regla y el camino a ejercer). Probar el esqueleto equivaldría a
 afirmar «el código es un stub», no la regla.
+
+## Paquete de campo y resumen del lote (Sprint 3)
+
+- **Paquete de campo (ADR-09)**: `GET /predios/{id}/paquete-campo` devuelve
+  `paqu_version`, `paqu_hash` (SHA-256, ETag), `generado_en` e `invalidado_en`;
+  `GET /predios/{id}/paquete-campo/contenido` entrega el paquete completo y responde
+  `304` cuando el `If-None-Match` coincide con el hash vigente.
+- **Contenido**: predio, programa vigente, mapa en GeoJSON (`FeatureCollection` de
+  predio, lotes, celdas y trampas), catálogos y configuración del mapa base. El móvil
+  lo guarda para trabajar sin red.
+- **Resumen del lote (RF-024)**: `GET /lotes/{id}/resumen` devuelve MTD, umbral,
+  concepto y fecha de efecto del lote.
+- **Invalidación y cola**: los cambios de predio, lote, geometría, trampa, programa y
+  retícula invalidan el paquete vigente y encolan `generar_paquete_campo`. El worker
+  (`python -m sigat_api.worker`) consume la tarea y regenera el paquete en una
+  transacción con actor de sistema.
+- **Catálogos y programa**: el paquete usa `unid_nombre`/`unid_magnitud` de
+  `sigat.unidad_medida` y no filtra `norm_id` cuando no hay norma vigente.
+- **Contrato**: `contracts/openapi.json` regenerado y verificado con
+  `make contrato-verificar`.
+- **Pruebas**: `make calidad` en verde (322 pruebas, 6 skip justificados, contrato
+  sincronizado).
+- **Fuera de alcance**: dibujo con MapLibre, mosaicos e imágenes satelitales;
+  `GET /sincronizacion/cambios` sigue pendiente.
 
 ## Cierre del Sprint 2 (backend)
 
@@ -140,3 +177,19 @@ afirmar «el código es un stub», no la regla.
   `tests/modules/sincronizacion/test_reglas.py` (idempotencia, huella inválida, no leída
   frente a cero, corrección sin sobrescribir, error aislado por operación) y en
   `test_huella.py` (vectores compartidos con el móvil).
+
+## Despliegue en Coolify
+
+- **`Dockerfile` corregido**: ya no copia `README.md` (fue eliminado del repo en
+  `b38f3d7`). Sin este fix, cualquier build de `develop` o de una rama posterior
+  fallaba en el primer `COPY`.
+- **`docker/entrypoint.sh`**: ejecuta `alembic upgrade head` solo con
+  `RUN_MIGRATIONS=1`. Por defecto no migra: en Coolify se usa un
+  *pre-deployment command* una vez por release. Es la única variable sin prefijo
+  `SIGAT_`; la lee el entrypoint, no la aplicación.
+- **CI**: nuevo job `docker` que construye la imagen y comprueba que arranca y
+  responde `/api/v1/salud`. El job de Python no detectaba un Dockerfile roto.
+- **`docker-compose.yml`**: la base de desarrollo se publica en
+  `127.0.0.1:5434`, no en todas las interfaces.
+- **`DESPLIEGUE.md`**: runbook de Coolify (variables `SIGAT_*`, migraciones,
+  dominios/TLS, backups, smoke tests y errores típicos).
