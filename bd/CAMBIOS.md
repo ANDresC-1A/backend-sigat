@@ -203,6 +203,23 @@ Ejecuta `bd/sql/17_vistas_informe_local.sql`, también incluido en `00_instalar_
 - Las vistas **no** son un mecanismo de autorización: devuelven todas las filas. El backend debe consultar solo con el filtro del usuario del token.
 - `downgrade` elimina las cuatro vistas y restaura la función sin la guarda (cuerpo de `04_funciones.sql` de la revisión 0001).
 
+### Revisión `0014` — Ampliación de `v_planificacion` (F4/F5)
+
+Ejecuta `bd/sql/23_ampliacion_v_planificacion.sql`, también incluido en `00_instalar_todo.sql`. Reemplaza `v_planificacion` (ET §3.2.8, pantallas PW07a–PW07e y P01-P) **conservando sus 24 columnas en el mismo orden** y agregando siete al final; no crea ni modifica tablas ni datos. Es idempotente (`CREATE OR REPLACE`).
+
+- Nuevas: `arch_id_documento`, `plan_documento_clase`, `documento_mime`, `documento_bytes`, `documento_paginas` (de `archivo_adjunto`), `lotes_descripcion` (mismo orden que `lotes`) y `plan_motivo_rechazo`.
+- Diferencias con la definición de ET: ET elimina siete columnas que hoy se consumen (`plan_observacion_respuesta`, `plan_id_origen`, `usua_id_respuesta`, `respondio` y los tres contadores) y usa `plan_motivo_rechazo`, que no existe en la tabla. Se conservan todas y el motivo se deriva de `plan_observacion_respuesta` solo cuando `plan_estado = 'rechazada'`, el único caso en que el CHECK `planificacion_rechazo_con_observacion` la exige como motivo (al aceptar es una observación opcional).
+- `documento` sigue siendo el nombre original; la vista no expone `arch_ref_almacenamiento`: el documento se sirve con URL firmada.
+- `downgrade` borra la vista y la recrea con la definición de `03_vistas.sql` (PostgreSQL no permite quitar columnas con `CREATE OR REPLACE`). Ningún objeto de la base depende de esta vista.
+
+### Revisión `0013` — Vista de la bandeja de avisos (F6)
+
+Ejecuta `bd/sql/22_vista_notificacion_app.sql`, también incluido en `00_instalar_todo.sql`. **Solo agrega** la vista `v_notificacion_app` (ET §3.2.7, pantallas PW06b y P06-P); no crea ni modifica tablas, columnas, restricciones, índices ni datos. Es idempotente (`CREATE OR REPLACE`).
+
+- Columnas: las de `notificacion` (`noti_id`, `usua_id`, título, cuerpo, destino, `noti_creada_en`, `noti_leida_en`), `cate_codigo` y `cate_descripcion` de `categoria_notificacion`, y `no_leida` (`noti_leida_en IS NULL`).
+- La vista devuelve todas las filas: el backend la consulta siempre con `usua_id` = usuario del token (`RepositorioNotificaciones.listar`). Marcar como leído sigue siendo un `UPDATE` de `notificacion.noti_leida_en`; nunca se borra la fila.
+- `downgrade` elimina solo la vista.
+
 ### Revisión `0012` — Vistas de especie
 
 - Publica `v_desglose_lectura_especie` y `v_mtd_serie_lote_especie` sin alterar la serie global.

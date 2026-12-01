@@ -364,6 +364,7 @@ class RegistradorOperacionesEnLinea:
         version: int,
         datos: dict[str, object],
         t_captura: datetime,
+        motivo: str | None = None,
     ) -> int:
         if actor.disp_id is None:
             raise Prohibido("La sesión no tiene dispositivo registrado.", codigo="DISPOSITIVO_NO_REGISTRADO")
@@ -382,6 +383,7 @@ class RegistradorOperacionesEnLinea:
                 "clasificacion": ClasificacionOperacion.ALTA_NUEVA
                 if accion == "crear"
                 else ClasificacionOperacion.CORRECCION,
+                "motivo": motivo,
                 "t_captura": t_captura,
             }
         )
