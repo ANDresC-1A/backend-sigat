@@ -72,7 +72,9 @@ class ServicioConcepto:
         self._repo = repo
         self._zona = zona_horaria
 
-    async def reemitir(self, peri_id: int, indi_id: int, motivo: str) -> None:
+    async def reemitir(
+        self, peri_id: int, indi_id: int, motivo: str, fecha_observada: date | None = None
+    ) -> None:
         """Emite versión n+1 del concepto del periodo: ``apto`` (por_debajo_umbral), ``no_apto``
         (igual_o_superior_umbral) o ``no_emitido`` (sin_umbral). ``conc_fecha_efecto`` = fecha de
         observación del registro que lo disparó. Si el resultado no cambia, no crea versión."""
@@ -85,7 +87,7 @@ class ServicioConcepto:
         if vigente is not None and str(vigente) == resultado.value:
             return
 
-        fecha_efecto = datos.get("fecha_efecto")
+        fecha_efecto = fecha_observada or datos.get("fecha_efecto")
         if isinstance(fecha_efecto, datetime):
             fecha_efecto = fecha_efecto.date()
         elif not isinstance(fecha_efecto, date):
@@ -116,10 +118,23 @@ class ServicioConcepto:
 
         periodos = [e.PeriodoTrampeo(**p) for p in await self._repo.periodos(lote_id)]
         serie = [e.PuntoMtd(**p) for p in await self._repo.serie(actor.usua_id, lote_id, None, None)]
+        especies = [e.PuntoMtdEspecie(**p) for p in await self._repo.serie_especies(lote_id, None, None)]
+        if serie and fila.get("mtd") is not None:
+            ultimo_periodo = max(serie, key=lambda p: (p.peri_fin, p.peri_id)).peri_id
+            especies = [p for p in especies if p.peri_id == ultimo_periodo]
+        else:
+            especies = []
         etapa_dict = await self._repo.etapa(lote_id, None, self._zona)
         etapa = etapa_lote(etapa_dict)
         # Excluir los campos que el servicio construye explícitamente para evitar colisión de kwargs.
-        _construidos = {"mtd_es_estimacion", "periodo_actual", "etapa", "revision_pendiente", "serie"}
+        _construidos = {
+            "mtd_es_estimacion",
+            "periodo_actual",
+            "etapa",
+            "revision_pendiente",
+            "serie",
+            "mtd_por_especie",
+        }
         datos = {k: v for k, v in fila.items() if k in e.ResumenLote.model_fields and k not in _construidos}
         return e.ResumenLote(
             **datos,
@@ -128,6 +143,7 @@ class ServicioConcepto:
             etapa=etapa,
             revision_pendiente=revision_pendiente(int(fila.get("visitas_por_revisar") or 0)),
             serie=serie,
+            mtd_por_especie=especies,
         )
 
     async def serie_mtd(
@@ -144,6 +160,16 @@ class ServicioConcepto:
     async def periodos(self, actor: Actor, lote_id: int) -> list[e.PeriodoTrampeo]:
         await self._exigir_lote_visible(actor, lote_id)
         return [e.PeriodoTrampeo(**f) for f in await self._repo.periodos(lote_id)]
+
+    async def serie_mtd_especies(
+        self, actor: Actor, lote_id: int, desde: date | None, hasta: date | None
+    ) -> list[e.PuntoMtdEspecie]:
+        if desde is not None and hasta is not None and desde > hasta:
+            raise ReglaNegocio(
+                "La fecha inicial no puede ser posterior a la final.", codigo="RANGO_FECHAS_INVALIDO"
+            )
+        await self._exigir_lote_visible(actor, lote_id)
+        return [e.PuntoMtdEspecie(**f) for f in await self._repo.serie_especies(lote_id, desde, hasta)]
 
     async def versiones_mtd(self, actor: Actor, lote_id: int, peri_id: int) -> list[e.VersionMtd]:
         await self._exigir_lote_visible(actor, lote_id)
@@ -171,3 +197,8 @@ class ServicioConcepto:
     async def cultivo_productor(self, actor: Actor) -> e.CultivoProductor:
         """Solo PRODUCTOR: sus lotes (predios de los que es dueño)."""
         raise NoImplementado("Cultivo del productor")
+
+    async def ultimo_mtd_visibles(self, actor: Actor) -> float | None:
+        """Bloque ``productor`` de GET /yo/inicio: MTD del periodo más reciente entre los
+        lotes visibles del actor (None mientras no haya periodos con MTD)."""
+        return await self._repo.ultimo_mtd_visibles(actor.usua_id)

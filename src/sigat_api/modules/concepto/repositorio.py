@@ -41,11 +41,17 @@ SELECT c.conc_id, c.lote_id, c.peri_id, c.conc_version, c.conc_resultado, c.conc
 # vigente de los registros versionados y descarta los anulados (no se inventan valores: sin datos,
 # NULL o 0).
 _RESUMEN = """
-SELECT r.lote_id, l.lote_descripcion, r.mtd, r.escenario, r.umbral, r.contraste, r.concepto,
+SELECT r.lote_id, l.lote_descripcion,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.mtd END AS mtd,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.escenario END AS escenario,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.umbral END AS umbral,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.contraste END AS contraste,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE r.concepto END AS concepto,
        r.inspecciones::int, r.aplicaciones::int, r.lecturas::int, r.especimenes::int,
        r.ultima_cosecha, r.hallazgos::int,
-       (SELECT c.conc_fecha_efecto FROM sigat.v_concepto_vigente c WHERE c.lote_id = r.lote_id
-         ORDER BY c.conc_fecha_efecto DESC, c.conc_id DESC LIMIT 1) AS concepto_fecha_efecto,
+       CASE WHEN estado.disponible IS FALSE THEN NULL ELSE
+         (SELECT c.conc_fecha_efecto FROM sigat.v_concepto_vigente c WHERE c.lote_id = r.lote_id
+           ORDER BY c.conc_fecha_efecto DESC, c.conc_id DESC LIMIT 1) END AS concepto_fecha_efecto,
        (SELECT count(*) FROM sigat.visita_lote vl JOIN sigat.visita v ON v.visi_id = vl.visi_id
          WHERE vl.lote_id = r.lote_id
            AND v.visi_t_inicio_obs >= date_trunc('month', now() AT TIME ZONE CAST(:zona AS text))
@@ -73,6 +79,11 @@ SELECT r.lote_id, l.lote_descripcion, r.mtd, r.escenario, r.umbral, r.contraste,
   FROM sigat.fn_lote_resumen_app(:u) r
   JOIN sigat.lote l ON l.lote_id = r.lote_id
   JOIN sigat.v_resumen_lote rl ON rl.lote_id = r.lote_id
+  LEFT JOIN LATERAL (
+      SELECT e.peri_disponible AS disponible FROM sigat.periodo_trampeo p
+      LEFT JOIN sigat.periodo_mtd_estado e ON e.peri_id = p.peri_id
+      WHERE p.lote_id = r.lote_id ORDER BY p.peri_fin DESC, p.peri_id DESC LIMIT 1
+  ) estado ON true
  WHERE r.lote_id = :lote
 """
 
@@ -139,6 +150,37 @@ SELECT s.peri_id, s.peri_inicio, s.peri_fin, s.mtd, s.indi_moscas AS moscas, s.i
         return await self._filas(
             _PERIODO + " WHERE p.lote_id = :lote ORDER BY p.peri_inicio, p.peri_id", {"lote": lote_id}
         )
+
+    async def serie_especies(
+        self, lote_id: int, desde: date | None, hasta: date | None
+    ) -> list[dict[str, Any]]:
+        """Índices vigentes por especie de un lote cuya visibilidad ya se comprobó."""
+        return await self._filas(
+            """
+SELECT peri_id, peri_inicio, peri_fin, espm_id, especie, mtd, moscas, trampas,
+       dias_exposicion, umbral, contraste, escenario
+  FROM sigat.v_mtd_serie_lote_especie
+ WHERE lote_id = :lote
+   AND (CAST(:desde AS date) IS NULL OR peri_fin >= CAST(:desde AS date))
+   AND (CAST(:hasta AS date) IS NULL OR peri_inicio <= CAST(:hasta AS date))
+ ORDER BY peri_inicio, peri_id, especie, espm_id
+""",
+            {"lote": lote_id, "desde": desde, "hasta": hasta},
+        )
+
+    async def ultimo_mtd_visibles(self, usua_id: int) -> float | None:
+        """Bloque ``productor`` de GET /yo/inicio: MTD del periodo más reciente entre los
+        lotes visibles del usuario (None si aún no hay periodos con MTD)."""
+        fila = await self._fila(
+            """
+SELECT s.mtd
+  FROM sigat.fn_mtd_serie_lote(:u) s
+ ORDER BY s.peri_fin DESC, s.peri_id DESC, s.lote_id
+ LIMIT 1
+""",
+            {"u": usua_id},
+        )
+        return float(fila["mtd"]) if fila and fila.get("mtd") is not None else None
 
     async def versiones_mtd(self, peri_id: int) -> list[dict[str, Any]]:
         """Todas las versiones del MTD general del periodo (sin especie), de la original a la vigente."""
@@ -214,11 +256,6 @@ SELECT (SELECT fe.feno_descripcion FROM sigat.fenologia fe
                im.indi_id,
                im.indi_resultado_contraste AS contraste,
                COALESCE(
-                   (SELECT (lt.lect_t_observacion AT TIME ZONE pr.pred_zona_horaria)::date
-                      FROM sigat.lectura_trampa lt
-                     WHERE lt.oper_id = im.oper_id_disparador
-                     ORDER BY lt.lect_t_observacion DESC
-                     LIMIT 1),
                    (SELECT max((lt.lect_t_observacion AT TIME ZONE pr.pred_zona_horaria)::date)
                       FROM sigat.v_lectura_vigente lt
                       JOIN sigat.ubicacion_trampa u ON u.ubic_id = lt.ubic_id
