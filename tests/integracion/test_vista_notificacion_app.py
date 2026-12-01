@@ -1,4 +1,4 @@
-"""``v_notificacion_app`` (migración 0009) y la bandeja que la consume, contra PostgreSQL REAL.
+"""``v_notificacion_app`` (migración 0013) y la bandeja que la consume, contra PostgreSQL REAL.
 
 Requiere ``SIGAT_DB_URL_PRUEBAS`` (ver ``conftest.py``). Usa bases TEMPORALES que se borran al final.
 Datos: Ana tiene un aviso leído y uno sin leer; Bruno no tiene avisos.
@@ -20,7 +20,7 @@ from sigat_api.modules.notificaciones.repositorio import RepositorioNotificacion
 pytestmark = pytest.mark.integracion
 
 RAIZ = Path(__file__).resolve().parents[2]
-ARCHIVO_SQL = RAIZ / "bd" / "sql" / "18_vista_notificacion_app.sql"
+ARCHIVO_SQL = RAIZ / "bd" / "sql" / "22_vista_notificacion_app.sql"
 
 ANA, BRUNO = 2, 3
 AVISO_LEIDO, AVISO_PENDIENTE = 101, 102

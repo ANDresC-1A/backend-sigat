@@ -4,6 +4,7 @@ from uuid import UUID
 from sigat_api.compartido.contratos import OperacionCampo
 from sigat_api.compartido.tipos import AccionSync, Actor, EntidadSync, Linaje
 from sigat_api.modules.registro.dominio import MotivoRechazo
+from sigat_api.modules.registro.especies import agrupar_especies
 from sigat_api.modules.registro.puertos import PuertoConfiguracion
 from sigat_api.modules.registro.repositorio import RepositorioRegistro
 
@@ -97,11 +98,12 @@ class ValidadorInvariantes:
 
         pertenencia = await self._configuracion.pertenencia_trampa(tram_id, op.t_observacion)
         if pertenencia is None or pertenencia.lote_id is None:
+            # Sin lote vigente no hay dónde atribuir la lectura (ni periodo ni MTD): sí bloquea.
             return MotivoRechazo.TRAMPA_NO_PERTENECE_AL_LOTE
         if not pertenencia.lote_activo:
             return MotivoRechazo.LOTE_INACTIVO
-        if pertenencia.lote_id not in await self._repo.visita_lotes(visi_id):
-            return MotivoRechazo.TRAMPA_NO_PERTENECE_AL_LOTE
+        # RF-012: si la trampa pertenece a un lote distinto de los de la visita NO se bloquea;
+        # el servidor lo deja marcado en lect_coincide_lote (ver servicio._aplicar_lectura).
         if not await self._configuracion.lote_visible(actor.usua_id, pertenencia.lote_id):
             return MotivoRechazo.SIN_PERMISO_SOBRE_LOTE
 
@@ -109,11 +111,24 @@ class ValidadorInvariantes:
         if periodo is None:
             return MotivoRechazo.FUERA_DE_PERIODO
 
+        especies = None
+        if "lect_especies" in datos:
+            try:
+                especies = agrupar_especies(datos["lect_especies"])
+            except ValueError:
+                return MotivoRechazo.VALOR_NO_VALIDO
+            if especies and not await self._repo.especies_validas(list(especies)):
+                return MotivoRechazo.VALOR_NO_VALIDO
+
         if leida:
             especimenes = datos.get("lect_especimenes")
+            if especies:
+                especimenes = sum(especies.values())
             if isinstance(especimenes, bool) or not isinstance(especimenes, int) or especimenes < 0:
                 return MotivoRechazo.VALOR_NO_VALIDO
         else:
+            if especies:
+                return MotivoRechazo.VALOR_NO_VALIDO
             if datos.get("lect_especimenes") is not None:
                 return MotivoRechazo.VALOR_NO_VALIDO
             justificacion = datos.get("lect_justificacion")

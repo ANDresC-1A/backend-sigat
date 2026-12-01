@@ -1,4 +1,4 @@
-"""``v_planificacion`` ampliada (migración 0010) contra PostgreSQL REAL.
+"""``v_planificacion`` ampliada (migración 0014) contra PostgreSQL REAL.
 
 Requiere ``SIGAT_DB_URL_PRUEBAS`` (ver ``conftest.py``). Usa bases TEMPORALES que se borran al final.
 
@@ -155,7 +155,7 @@ def test_downgrade_restaura_la_vista_anterior_y_reaplicar_la_amplia(h: SimpleNam
     try:
         assert h.alembic(nombre, "upgrade", "head").returncode == 0
         ampliada = h.consulta(nombre, COLUMNAS_VISTA)
-        r = h.alembic(nombre, "downgrade", "0009")
+        r = h.alembic(nombre, "downgrade", "0013")
         assert r.returncode == 0, r.stderr
         anterior = h.consulta(nombre, COLUMNAS_VISTA)
         assert [c for c, _ in anterior] == COLUMNAS_ANTERIORES

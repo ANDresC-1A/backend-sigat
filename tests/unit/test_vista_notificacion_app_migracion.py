@@ -1,4 +1,4 @@
-"""Migración 0009 (``v_notificacion_app``): coherencia sin base de datos."""
+"""Migración 0013 (``v_notificacion_app``): coherencia sin base de datos."""
 
 import importlib.util
 import re
@@ -7,8 +7,8 @@ from types import ModuleType
 
 RAIZ = Path(__file__).resolve().parents[2]
 SQL = RAIZ / "bd" / "sql"
-ARCHIVO_SQL = SQL / "18_vista_notificacion_app.sql"
-MIGRACION = RAIZ / "migrations" / "versions" / "0009_vista_notificacion_app.py"
+ARCHIVO_SQL = SQL / "22_vista_notificacion_app.sql"
+MIGRACION = RAIZ / "migrations" / "versions" / "0013_vista_notificacion_app.py"
 REPOSITORIO = RAIZ / "src" / "sigat_api" / "modules" / "notificaciones" / "repositorio.py"
 
 
@@ -22,8 +22,8 @@ def _cargar(ruta: Path, nombre: str) -> ModuleType:
 
 
 def test_cadena_de_revisiones() -> None:
-    m = _cargar(MIGRACION, "migracion_0009")
-    assert (m.revision, m.down_revision) == ("0009", "0008")
+    m = _cargar(MIGRACION, "migracion_0013")
+    assert (m.revision, m.down_revision) == ("0013", "0012")
     assert m.ARCHIVO == ARCHIVO_SQL
     assert m.VISTA == "sigat.v_notificacion_app"
 
@@ -31,7 +31,7 @@ def test_cadena_de_revisiones() -> None:
 def test_no_es_destructiva_y_esta_registrada() -> None:
     revisor = _cargar(RAIZ / "scripts" / "revisar_migraciones.py", "revisar_migraciones")
     destructivas, problemas = revisor.revisar(
-        ["migrations/versions/0009_vista_notificacion_app.py", "bd/sql/18_vista_notificacion_app.sql"]
+        ["migrations/versions/0013_vista_notificacion_app.py", "bd/sql/22_vista_notificacion_app.sql"]
     )
     assert destructivas == []
     assert problemas == []
@@ -40,8 +40,7 @@ def test_no_es_destructiva_y_esta_registrada() -> None:
 def test_instalacion_por_psql_incluye_el_archivo_al_final() -> None:
     lineas = [x.strip() for x in (SQL / "00_instalar_todo.sql").read_text(encoding="utf-8").splitlines()]
     assert (
-        lineas.index(r"\ir 18_vista_notificacion_app.sql")
-        == lineas.index(r"\ir 17_vistas_informe_local.sql") + 1
+        lineas.index(r"\ir 22_vista_notificacion_app.sql") == lineas.index(r"\ir 21_vistas_especies.sql") + 1
     )
 
 

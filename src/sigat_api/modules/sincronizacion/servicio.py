@@ -1,3 +1,5 @@
+import hashlib
+import json
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -66,6 +68,11 @@ class ServicioSincronizacion:
     async def pendientes(self, actor: Actor) -> list[e.OperacionPendiente]:
         filas = await self._repo.operaciones_de_usuario(actor.usua_id)
         return [e.OperacionPendiente(**fila) for fila in filas]
+
+    async def resumen_sincronizacion(self, actor: Actor) -> dict[str, Any]:
+        """Bloque de sincronización de GET /yo/inicio: última recepción confirmada y
+        operaciones clasificadas en ``revisar`` (esperan decisión del agrónomo)."""
+        return await self._repo.resumen_sincronizacion(actor.usua_id)
 
     async def _verificar_dispositivo(self, actor: Actor, lote: e.LoteSincronizacion) -> None:
         if actor.disp_id is None or lote.disp_id != actor.disp_id:
@@ -360,35 +367,24 @@ class RegistradorOperacionesEnLinea:
         motivo: str | None = None,
     ) -> int:
         if actor.disp_id is None:
-            raise Prohibido("La sesión no tiene un dispositivo registrado.", codigo="SESION_SIN_DISPOSITIVO")
-        contenido = {
-            "entidad": entidad,
-            "accion": accion,
-            "registro_id": registro_id,
-            "version": version,
-            "datos": datos,
-        }
-        # En línea solo se persiste lo que Registro ya validó; las decisiones de revisión son del sync.
-        clasificacion = (
-            ClasificacionOperacion.ALTA_NUEVA
-            if accion == AccionSync.CREAR
-            else ClasificacionOperacion.CORRECCION
-        )
+            raise Prohibido("La sesión no tiene dispositivo registrado.", codigo="DISPOSITIVO_NO_REGISTRADO")
+        cliente_id = uuid4()
+        contenido = json.dumps(datos, sort_keys=True, default=str, ensure_ascii=False, separators=(",", ":"))
         return await self._repo.insertar_operacion(
             {
                 "disp_id": actor.disp_id,
-                "cliente_id": uuid4(),
+                "cliente_id": cliente_id,
                 "usua_id": actor.usua_id,
                 "entidad": entidad,
                 "accion": accion,
                 "registro_id": UUID(registro_id),
                 "version": version,
-                "hash": huella.calcular(contenido),
-                "clasificacion": clasificacion,
+                "hash": hashlib.sha256(contenido.encode("utf-8")).hexdigest(),
+                "clasificacion": ClasificacionOperacion.ALTA_NUEVA
+                if accion == "crear"
+                else ClasificacionOperacion.CORRECCION,
                 "motivo": motivo,
                 "t_captura": t_captura,
-                "deriva": None,
-                "payload": None,
             }
         )
 

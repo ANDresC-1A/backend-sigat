@@ -1,5 +1,5 @@
 -- =====================================================================
--- SIGAT v9.1 - Ampliación de v_planificacion (F4/F5, ET §3.2.8) — revisión Alembic 0010
+-- SIGAT v9.1 - Ampliación de v_planificacion (F4/F5, ET §3.2.8) — revisión Alembic 0014
 -- Necesita: 01 a 18. Idempotente (CREATE OR REPLACE). Conserva las 24 columnas de 03_vistas.sql
 -- en el mismo orden y agrega 7 al final; no crea ni modifica tablas ni datos.
 -- plan_motivo_rechazo (ET la toma de la tabla, donde no existe) se deriva de plan_observacion_respuesta, que el
@@ -31,4 +31,4 @@ JOIN sigat.usuario uc ON uc.usua_id = p.usua_id_creador JOIN sigat.persona pc ON
 LEFT JOIN sigat.usuario ur ON ur.usua_id = p.usua_id_respuesta LEFT JOIN sigat.persona pr ON pr.pers_cc = ur.pers_cc
 LEFT JOIN sigat.archivo_adjunto a ON a.arch_id = p.arch_id_documento;
 
-COMMENT ON VIEW sigat.v_planificacion IS 'Planificación con nombres de destinatario/creador, de quien respondió, documento adjunto y lotes: forma que consume el modelo Planning del frontend. plan_id_origen distingue la actividad de un técnico (apunta a la planificación aprobada por el productor) de la planificación del productor (nulo); los contadores resumen el resultado por lote. F4/F5 (0010): referencia, clase, tipo, tamaño y páginas del documento, descripción de los lotes (mismo orden que lotes) y motivo del rechazo.';
+COMMENT ON VIEW sigat.v_planificacion IS 'Planificación con nombres de destinatario/creador, de quien respondió, documento adjunto y lotes: forma que consume el modelo Planning del frontend. plan_id_origen distingue la actividad de un técnico (apunta a la planificación aprobada por el productor) de la planificación del productor (nulo); los contadores resumen el resultado por lote. F4/F5 (0014): referencia, clase, tipo, tamaño y páginas del documento, descripción de los lotes (mismo orden que lotes) y motivo del rechazo.';

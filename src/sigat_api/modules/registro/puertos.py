@@ -34,3 +34,7 @@ class PuertoOperaciones(Protocol):
     ) -> int:
         """Inserta operacion_sync con el disp_id de la sesión web y devuelve oper_id."""
         ...
+
+
+class PuertoReproceso(Protocol):
+    async def reprocesar_lectura(self, lote_id: int, observado_en: datetime, oper_id: int) -> None: ...

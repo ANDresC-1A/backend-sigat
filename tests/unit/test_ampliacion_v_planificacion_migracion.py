@@ -1,4 +1,4 @@
-"""Migración 0010 (ampliación de ``v_planificacion``): coherencia sin base de datos."""
+"""Migración 0014 (ampliación de ``v_planificacion``): coherencia sin base de datos."""
 
 import importlib.util
 import re
@@ -7,8 +7,8 @@ from types import ModuleType
 
 RAIZ = Path(__file__).resolve().parents[2]
 SQL = RAIZ / "bd" / "sql"
-ARCHIVO_SQL = SQL / "19_ampliacion_v_planificacion.sql"
-MIGRACION = RAIZ / "migrations" / "versions" / "0010_ampliacion_v_planificacion.py"
+ARCHIVO_SQL = SQL / "23_ampliacion_v_planificacion.sql"
+MIGRACION = RAIZ / "migrations" / "versions" / "0014_ampliacion_v_planificacion.py"
 
 
 def _cargar(ruta: Path, nombre: str) -> ModuleType:
@@ -25,15 +25,15 @@ def _normalizado(sql: str) -> str:
 
 
 def test_cadena_de_revisiones() -> None:
-    m = _cargar(MIGRACION, "migracion_0010")
-    assert (m.revision, m.down_revision) == ("0010", "0009")
+    m = _cargar(MIGRACION, "migracion_0014")
+    assert (m.revision, m.down_revision) == ("0014", "0013")
     assert m.ARCHIVO == ARCHIVO_SQL
 
 
 def test_no_es_destructiva_y_esta_registrada() -> None:
     revisor = _cargar(RAIZ / "scripts" / "revisar_migraciones.py", "revisar_migraciones")
     destructivas, problemas = revisor.revisar(
-        ["migrations/versions/0010_ampliacion_v_planificacion.py", "bd/sql/19_ampliacion_v_planificacion.sql"]
+        ["migrations/versions/0014_ampliacion_v_planificacion.py", "bd/sql/23_ampliacion_v_planificacion.sql"]
     )
     assert destructivas == []
     assert problemas == []
@@ -42,8 +42,8 @@ def test_no_es_destructiva_y_esta_registrada() -> None:
 def test_instalacion_por_psql_incluye_el_archivo_al_final() -> None:
     lineas = [x.strip() for x in (SQL / "00_instalar_todo.sql").read_text(encoding="utf-8").splitlines()]
     assert (
-        lineas.index(r"\ir 19_ampliacion_v_planificacion.sql")
-        == lineas.index(r"\ir 18_vista_notificacion_app.sql") + 1
+        lineas.index(r"\ir 23_ampliacion_v_planificacion.sql")
+        == lineas.index(r"\ir 22_vista_notificacion_app.sql") + 1
     )
 
 
@@ -58,7 +58,7 @@ def test_el_downgrade_restaura_exactamente_la_vista_de_03() -> None:
     original = (SQL / "03_vistas.sql").read_text(encoding="utf-8")
     inicio = original.index("CREATE OR REPLACE VIEW v_planificacion AS")
     fin = original.index("\n", original.index("COMMENT ON VIEW v_planificacion", inicio))
-    m = _cargar(MIGRACION, "migracion_0010_downgrade")
+    m = _cargar(MIGRACION, "migracion_0014_downgrade")
     restaurada = m.VISTA_ANTERIOR.split("\n", 2)[2]
     assert _normalizado(restaurada) == _normalizado(
         original[inicio:fin].replace("CREATE OR REPLACE VIEW", "CREATE VIEW", 1)

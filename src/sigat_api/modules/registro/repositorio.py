@@ -212,6 +212,9 @@ _SELECT_REVISION = (
 _SELECT_LECTURA = """
 SELECT l.lect_id, l.lect_registro_id, l.lect_version, l.visi_id, l.tram_id, t.tram_codigo,
        ub.lote_id, l.ubic_id, l.lect_leida, l.lect_especimenes, l.lect_justificacion,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('espm_id', d.lect_espm_id, 'lect_conteo', d.lect_conteo)
+                                  ORDER BY d.lect_espm_id)
+                   FROM sigat.lectura_trampa_especie d WHERE d.lect_id = l.lect_id), '[]'::jsonb) AS lect_especies,
        l.cond_id, c.cond_descripcion AS condicion,
        l.lect_fecha_cambio_cuerpo, l.lect_fecha_cambio_atrayente, l.atra_id, l.lect_observaciones,
        ST_Y(l.lect_geom)::numeric AS latitud, ST_X(l.lect_geom)::numeric AS longitud,
@@ -339,6 +342,37 @@ class RepositorioRegistro:
         return filas[0] if filas else None
 
     # ------------------------------------------------------------------ escritura
+    async def especies_validas(self, ids: list[int]) -> bool:
+        cantidad = await self._con.scalar(
+            text(
+                "SELECT count(*) FROM sigat.especie_mosca WHERE espm_id = ANY(:ids) AND espm_tipo <> 'sin_captura'"
+            ),
+            {"ids": ids},
+        )
+        return bool(cantidad == len(ids))
+
+    async def especies_lectura(self, registro_id: UUID) -> dict[int, int]:
+        filas = await self._filas(
+            """SELECT e.lect_espm_id, e.lect_conteo
+                 FROM sigat.lectura_trampa_especie e
+                 JOIN sigat.lectura_trampa l ON l.lect_id = e.lect_id
+                WHERE l.lect_registro_id = :registro
+                  AND l.lect_version = (SELECT max(lect_version) FROM sigat.lectura_trampa
+                                         WHERE lect_registro_id = :registro)""",
+            {"registro": registro_id},
+        )
+        return {int(f["lect_espm_id"]): int(f["lect_conteo"]) for f in filas}
+
+    async def insertar_especies(self, lect_id: UUID, especies: dict[int, int]) -> None:
+        for espm_id, conteo in especies.items():
+            await self._con.execute(
+                text(
+                    "INSERT INTO sigat.lectura_trampa_especie (lect_id, lect_espm_id, lect_conteo) "
+                    "VALUES (:lect_id, :espm_id, :conteo)"
+                ),
+                {"lect_id": lect_id, "espm_id": espm_id, "conteo": conteo},
+            )
+
     async def estado_previo(
         self,
         entidad: str,
@@ -531,7 +565,24 @@ SELECT *
         )
         if fila is None:
             return None
-        return {c: fila[c] for c in _COLUMNAS_LECTURA if c in fila}
+        return {c: fila[c] for c in _COLUMNAS_LECTURA | {"lect_t_observacion"} if c in fila}
+
+    async def lectura_por_registro(self, registro_id: UUID) -> dict[str, Any] | None:
+        return await self._fila(
+            _SELECT_LECTURA.format(origen="sigat.v_lectura_vigente")
+            + " WHERE l.lect_registro_id = :registro",
+            {"registro": registro_id},
+        )
+
+    async def bloquear_lectura(self, registro_id: UUID) -> None:
+        """Serializa correcciones del mismo registro lógico mediante su versión inicial."""
+        await self._con.execute(
+            text(
+                "SELECT lect_id FROM sigat.lectura_trampa WHERE lect_registro_id = :registro "
+                "AND lect_version = 1 FOR UPDATE"
+            ),
+            {"registro": registro_id},
+        )
 
     async def visita_existe(self, visi_id: UUID) -> bool:
         return bool(
@@ -672,6 +723,9 @@ SELECT l.lect_version AS version, l.lect_anulada AS anulada,
        jsonb_build_object(
     'tram_id', l.tram_id, 'ubic_id', l.ubic_id, 'lect_leida', l.lect_leida,
     'lect_especimenes', l.lect_especimenes, 'lect_justificacion', l.lect_justificacion,
+    'lect_especies', COALESCE((SELECT jsonb_agg(jsonb_build_object('espm_id', d.lect_espm_id,
+                                  'lect_conteo', d.lect_conteo) ORDER BY d.lect_espm_id)
+                                 FROM sigat.lectura_trampa_especie d WHERE d.lect_id = l.lect_id), '[]'::jsonb),
     'cond_id', l.cond_id, 'condicion', c.cond_descripcion,
     'lect_fecha_cambio_cuerpo', l.lect_fecha_cambio_cuerpo,
     'lect_fecha_cambio_atrayente', l.lect_fecha_cambio_atrayente, 'atra_id', l.atra_id,
@@ -811,6 +865,23 @@ LIMIT :lim
             f" ORDER BY {prefijo}_version DESC LIMIT 1",
             {"r": registro_id},
         )
+
+    async def ultima_visita_visible(self, usua_id: int) -> datetime | None:
+        """Bloque ``productor`` de GET /yo/inicio: inicio de la última visita a los lotes
+        que el usuario puede ver (mismo criterio de visibilidad que ``_VISITA_VISIBLE``)."""
+        resultado: datetime | None = await self._con.scalar(
+            text(
+                """
+SELECT max(v.visi_t_inicio_obs)
+  FROM sigat.visita v
+ WHERE EXISTS (SELECT 1 FROM sigat.visita_lote vv
+                WHERE vv.visi_id = v.visi_id
+                  AND vv.lote_id IN (SELECT lote_id FROM sigat.fn_lotes_visibles(:u)))
+"""
+            ),
+            {"u": usua_id},
+        )
+        return resultado
 
     async def contar_por_revisar(self, usua_id: int) -> int:
         sql = """

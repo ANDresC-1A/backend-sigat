@@ -1,10 +1,10 @@
 """Ampliación de ``v_planificacion`` (F4/F5, ET §3.2.8).
 
-Ejecuta ``bd/sql/19_ampliacion_v_planificacion.sql``: conserva las columnas actuales y agrega siete
+Ejecuta ``bd/sql/23_ampliacion_v_planificacion.sql``: conserva las columnas actuales y agrega siete
 al final. ``downgrade`` restaura la definición de ``03_vistas.sql`` (revisión 0001); debe borrar la
 vista porque PostgreSQL no permite quitar columnas con ``CREATE OR REPLACE``.
 
-Revisión: 0010
+Revisión: 0014
 """
 
 from pathlib import Path
@@ -12,12 +12,12 @@ from pathlib import Path
 from alembic import op
 from sqlalchemy.util import await_only
 
-revision = "0010"
-down_revision = "0009"
+revision = "0014"
+down_revision = "0013"
 branch_labels = None
 depends_on = None
 
-ARCHIVO = Path(__file__).resolve().parents[2] / "bd" / "sql" / "19_ampliacion_v_planificacion.sql"
+ARCHIVO = Path(__file__).resolve().parents[2] / "bd" / "sql" / "23_ampliacion_v_planificacion.sql"
 
 VISTA_ANTERIOR = """
 SET LOCAL search_path = sigat, public;

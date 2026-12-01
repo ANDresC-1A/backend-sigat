@@ -1,5 +1,5 @@
 -- =====================================================================
--- SIGAT v9.1 - Vista de la bandeja de avisos (F6, ET §3.2.7) — revisión Alembic 0009
+-- SIGAT v9.1 - Vista de la bandeja de avisos (F6, ET §3.2.7) — revisión Alembic 0013
 -- Necesita: 01 a 17. Idempotente (CREATE OR REPLACE). Solo agrega una vista.
 -- No es un mecanismo de autorización: el backend la lee siempre filtrando por el usua_id del token.
 -- =====================================================================

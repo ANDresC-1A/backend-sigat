@@ -1,9 +1,9 @@
 """Vista de la bandeja de avisos ``v_notificacion_app`` (F6, ET §3.2.7).
 
-Ejecuta ``bd/sql/18_vista_notificacion_app.sql``: solo agrega la vista, sin tocar tablas ni datos.
+Ejecuta ``bd/sql/22_vista_notificacion_app.sql``: solo agrega la vista, sin tocar tablas ni datos.
 ``downgrade`` elimina únicamente esa vista.
 
-Revisión: 0009
+Revisión: 0013
 """
 
 from pathlib import Path
@@ -11,12 +11,12 @@ from pathlib import Path
 from alembic import op
 from sqlalchemy.util import await_only
 
-revision = "0009"
-down_revision = "0008"
+revision = "0013"
+down_revision = "0012"
 branch_labels = None
 depends_on = None
 
-ARCHIVO = Path(__file__).resolve().parents[2] / "bd" / "sql" / "18_vista_notificacion_app.sql"
+ARCHIVO = Path(__file__).resolve().parents[2] / "bd" / "sql" / "22_vista_notificacion_app.sql"
 VISTA = "sigat.v_notificacion_app"
 
 

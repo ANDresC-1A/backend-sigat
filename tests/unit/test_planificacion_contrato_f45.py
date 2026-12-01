@@ -1,5 +1,5 @@
 """F4/F5: el esquema ``Planificacion`` (y por tanto el contrato OpenAPI) expone las columnas que la
-migración 0010 agregó a ``v_planificacion``. Sin base de datos."""
+migración 0014 agregó a ``v_planificacion``. Sin base de datos."""
 
 import json
 from pathlib import Path
