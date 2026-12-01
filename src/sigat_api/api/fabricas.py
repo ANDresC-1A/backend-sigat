@@ -13,7 +13,6 @@ from fastapi import Depends
 
 from sigat_api.api.dependencias import ConexionDep, ConexionPublicaDep, configuracion
 from sigat_api.compartido.contratos import PertenenciaTrampa
-from sigat_api.compartido.errores import NoImplementado
 from sigat_api.config import Configuracion
 from sigat_api.infra.almacenamiento.objetos import AlmacenS3
 from sigat_api.infra.cola.cola import ColaProcrastinate
@@ -47,6 +46,7 @@ from sigat_api.modules.notificaciones.repositorio import RepositorioNotificacion
 from sigat_api.modules.notificaciones.servicio import ServicioNotificaciones
 from sigat_api.modules.planificacion.repositorio import RepositorioPlanificacion
 from sigat_api.modules.planificacion.servicio import ServicioPlanificacion
+from sigat_api.modules.registro.mtd import MotorMtd
 from sigat_api.modules.registro.repositorio import RepositorioRegistro
 from sigat_api.modules.registro.servicio import ServicioConsultaRegistro, ServicioRegistro, ServicioRevision
 from sigat_api.modules.registro.validador import ValidadorInvariantes
@@ -146,22 +146,73 @@ def servicio_paquete(con: ConexionDep) -> ServicioPaqueteCampo:
 
 # ---------------------------------------------------------------- registro, sincronización, planificación
 class _AdaptadorConfiguracionParaRegistro:
-    """Satisface ``registro.puertos.PuertoConfiguracion`` con el repositorio de configuración."""
-
     def __init__(self, repo: RepositorioConfiguracion) -> None:
         self._repo = repo
 
     async def pertenencia_trampa(self, tram_id: int, instante: datetime) -> PertenenciaTrampa | None:
-        """Ubicación de la trampa vigente en ``instante`` (ubicacion_trampa [ubic_fecha, ubic_fecha_fin))."""
-        raise NoImplementado("Pertenencia trampa–lote a una fecha")
+        fila = await self._repo.pertenencia_trampa(tram_id, instante)
+        if fila is None:
+            return None
+        return PertenenciaTrampa(
+            tram_id=tram_id,
+            ubic_id=int(fila["ubic_id"]),
+            lote_id=int(fila["lote_id"]) if fila.get("lote_id") is not None else None,
+            pred_id=int(fila["pred_id"]),
+            lote_activo=await self._repo.lote_activo_en(int(fila["lote_id"]), instante)
+            if fila.get("lote_id") is not None
+            else False,
+        )
 
     async def lote_activo_en(self, lote_id: int, instante: datetime) -> bool:
-        """lote_fecha_registro <= fecha < lote_fecha_baja (o sin baja)."""
-        raise NoImplementado("Lote activo a una fecha")
+        return await self._repo.lote_activo_en(lote_id, instante)
+
+    async def lote_visible(self, usua_id: int, lote_id: int) -> bool:
+        return await self._repo.lote_visible(usua_id, lote_id)
+
+    async def lote_predio(self, lote_id: int) -> int | None:
+        return await self._repo.lote_predio(lote_id)
 
 
 def servicio_planificacion(con: ConexionDep) -> ServicioPlanificacion:
     return ServicioPlanificacion(RepositorioPlanificacion(con))
+
+
+class _ReprocesoLectura:
+    def __init__(self, con: ConexionDep) -> None:
+        self._con = con
+
+    async def reprocesar_lectura(self, lote_id: int, observado_en: datetime, oper_id: int) -> None:
+        from sqlalchemy import text
+
+        periodos = (
+            (
+                await self._con.execute(
+                    text("""
+SELECT p.peri_id, (:observado AT TIME ZONE pr.pred_zona_horaria)::date AS fecha_efecto
+FROM sigat.periodo_trampeo p
+JOIN sigat.lote l ON l.lote_id = p.lote_id
+JOIN sigat.predio pr ON pr.pred_id = l.pred_id
+WHERE p.lote_id = :lote AND p.peri_fin >= (:observado AT TIME ZONE pr.pred_zona_horaria)::date
+ORDER BY p.peri_inicio, p.peri_id
+"""),
+                    {"lote": lote_id, "observado": observado_en},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        motor = MotorMtd(self._con)
+        concepto = ServicioConcepto(RepositorioConcepto(self._con))
+        for periodo in periodos:
+            peri_id = int(periodo["peri_id"])
+            indice = await motor.recalcular_periodo(peri_id, f"Cambio en lectura, operación {oper_id}")
+            if indice is not None:
+                await concepto.reemitir(
+                    peri_id,
+                    indice,
+                    f"Cambio en lectura, operación {oper_id}",
+                    fecha_observada=periodo["fecha_efecto"],
+                )
 
 
 def servicio_registro(con: ConexionDep) -> ServicioRegistro:
@@ -169,7 +220,14 @@ def servicio_registro(con: ConexionDep) -> ServicioRegistro:
     configuracion_registro = _AdaptadorConfiguracionParaRegistro(RepositorioConfiguracion(con))
     validador = ValidadorInvariantes(configuracion_registro, repo)
     operaciones = RegistradorOperacionesEnLinea(RepositorioSincronizacion(con))
-    return ServicioRegistro(repo, validador, operaciones=operaciones, reloj=_reloj())
+    return ServicioRegistro(
+        repo,
+        validador,
+        operaciones=operaciones,
+        configuracion=configuracion_registro,
+        reloj=_reloj(),
+        reproceso=_ReprocesoLectura(con),
+    )
 
 
 def servicio_sincronizacion(
@@ -182,14 +240,13 @@ def servicio_sincronizacion(
         RepositorioSincronizacion(con),
         registro=registro,
         planificacion=planificacion,
-        cola=_cola(),
         reloj=_reloj(),
         cfg=cfg,
     )
 
 
-def servicio_revision(con: ConexionDep) -> ServicioRevision:
-    return ServicioRevision(RepositorioRegistro(con), _reloj())
+def servicio_revision(con: ConexionDep, cfg: Configuracion = Depends(configuracion)) -> ServicioRevision:
+    return ServicioRevision(RepositorioRegistro(con), _reloj(), cfg.sync_umbral_deriva_reloj_seg)
 
 
 def servicio_consulta_registro(con: ConexionDep) -> ServicioConsultaRegistro:
@@ -197,8 +254,8 @@ def servicio_consulta_registro(con: ConexionDep) -> ServicioConsultaRegistro:
 
 
 # ---------------------------------------------------------------- concepto, notificaciones, auditoría
-def servicio_concepto(con: ConexionDep) -> ServicioConcepto:
-    return ServicioConcepto(RepositorioConcepto(con))
+def servicio_concepto(con: ConexionDep, cfg: Configuracion = Depends(configuracion)) -> ServicioConcepto:
+    return ServicioConcepto(RepositorioConcepto(con), cfg.zona_horaria_predeterminada)
 
 
 def servicio_notificaciones(con: ConexionDep) -> ServicioNotificaciones:
