@@ -47,23 +47,21 @@ class RepositorioConfiguracion:
     async def predio_visible(self, usua_id: int, pred_id: int) -> bool:
         """Determina si un usuario tiene acceso a un predio según su rol (RNF-015, RF-002)."""
         sql = """
-        SELECT EXISTS (
-            SELECT 1 FROM sigat.usuario u
-            JOIN sigat.rol r ON r.rol_id = u.rol_id
-            WHERE u.usua_id = :u AND r.rol_codigo = 'ADMINISTRADOR'
-            UNION ALL
-            SELECT 1 FROM sigat.v_acceso_predio WHERE usua_id = :u AND pred_id = :pred_id
-            UNION ALL
-            SELECT 1 FROM sigat.fn_lotes_visibles(:u) lv
-            JOIN sigat.lote l ON l.lote_id = lv.lote_id
-            WHERE l.pred_id = :pred_id
-        )
+        SELECT EXISTS(SELECT 1 FROM sigat.predio p WHERE p.pred_id=:pred_id AND (
+          EXISTS(SELECT 1 FROM sigat.usuario u JOIN sigat.rol r USING(rol_id)
+                 WHERE u.usua_id=:u AND r.rol_codigo='ADMINISTRADOR')
+          OR EXISTS(SELECT 1 FROM sigat.v_acceso_predio a
+                     WHERE a.usua_id=:u AND a.pred_id=p.pred_id
+                     AND NOT EXISTS(SELECT 1 FROM sigat.usuario u JOIN sigat.rol r USING(rol_id)
+                                    WHERE u.usua_id=:u AND r.rol_codigo='TECNICO'))
+          OR EXISTS(SELECT 1 FROM sigat.fn_lotes_visibles(:u) lv
+                    JOIN sigat.lote l USING(lote_id) WHERE l.pred_id=p.pred_id)))
         """
         return bool(await self._con.scalar(text(sql), {"u": usua_id, "pred_id": pred_id}))
 
     async def predios_visibles(self, usua_id: int) -> list[dict[str, Any]]:
         sql = """
-        SELECT p.pred_id,
+        SELECT p.pred_id, NULL::boolean AS pred_activo,
                p.pred_codigo,
                p.pred_nombre,
                p.muni_id,
@@ -84,7 +82,7 @@ class RepositorioConfiguracion:
           JOIN sigat.persona pe ON pe.pers_cc = p.pers_cc
          WHERE (
             EXISTS (SELECT 1 FROM sigat.usuario u JOIN sigat.rol r ON r.rol_id = u.rol_id WHERE u.usua_id = :u AND r.rol_codigo = 'ADMINISTRADOR')
-            OR p.pred_id IN (SELECT pred_id FROM sigat.v_acceso_predio WHERE usua_id = :u)
+            OR (p.pred_id IN (SELECT pred_id FROM sigat.v_acceso_predio WHERE usua_id = :u) AND NOT EXISTS(SELECT 1 FROM sigat.usuario u JOIN sigat.rol r USING(rol_id) WHERE u.usua_id=:u AND r.rol_codigo='TECNICO'))
             OR p.pred_id IN (SELECT l.pred_id FROM sigat.fn_lotes_visibles(:u) lv JOIN sigat.lote l ON l.lote_id = lv.lote_id)
          )
          ORDER BY p.pred_nombre
@@ -94,7 +92,7 @@ class RepositorioConfiguracion:
 
     async def predio(self, pred_id: int) -> dict[str, Any] | None:
         sql = """
-        SELECT p.pred_id,
+        SELECT p.pred_id, NULL::boolean AS pred_activo,
                p.pred_codigo,
                p.pred_nombre,
                p.muni_id,
@@ -147,8 +145,20 @@ class RepositorioConfiguracion:
         """
         await self._con.execute(text(sql), {"pred_id": pred_id, "geojson": geojson})
 
-    async def mapa_predio(self, pred_id: int, instante: datetime) -> dict[str, Any]:
+    async def mapa_predio(
+        self, pred_id: int, instante: datetime, usua_id: int | None = None
+    ) -> dict[str, Any]:
         """ST_AsGeoJSON de predio, lote_geometria vigente en ``instante``, reticula_celda y ubicacion_trampa."""
+        if usua_id is None:
+            usua_id = await self._con.scalar(text("SELECT sigat.fn_usuario_actual()"))
+        visible = await self.lotes_visibles(usua_id, pred_id)
+        allowed = {r["lote_id"] for r in visible}
+        tecnico = await self._con.scalar(
+            text(
+                "SELECT EXISTS(SELECT 1 FROM sigat.usuario u JOIN sigat.rol r USING(rol_id) WHERE u.usua_id=:u AND r.rol_codigo='TECNICO')"
+            ),
+            {"u": usua_id},
+        )
         # 1. Geometría del predio
         sql_pred = """
         SELECT pred_id, pred_nombre, pred_codigo,
@@ -232,7 +242,10 @@ class RepositorioConfiguracion:
 
         # 4. Ubicación de trampas vigentes
         sql_trampas = """
-        SELECT t.tram_id, t.tram_codigo, u.ubic_id, u.lote_id,
+        SELECT t.tram_id, t.tram_codigo, u.ubic_id, u.lote_id, u.ubic_fecha,u.vigi_id,t.atra_id,
+               (SELECT min(us.usua_id) FROM sigat.usuario us JOIN sigat.tecnico te USING(pers_cc) WHERE te.tecn_id=u.tecn_id) AS technician_user,
+               (SELECT tipt_descripcion FROM sigat.tipo_trampa tt WHERE tt.tipt_id=t.tipt_id) AS trap_type,
+               (SELECT esta_descripcion FROM sigat.estado_registro er WHERE er.esta_id=t.esta_id) AS trap_state,
                ST_AsGeoJSON(u.ubic_geom) AS geom_json
           FROM sigat.ubicacion_trampa u
           JOIN sigat.trampa t ON t.tram_id = u.tram_id
@@ -249,6 +262,12 @@ class RepositorioConfiguracion:
                     "id": ft["tram_id"],
                     "geometry": tg,
                     "properties": {
+                        "trapType": ft["trap_type"],
+                        "status": ft["trap_state"],
+                        "attractantId": ft["atra_id"],
+                        "vigilanceId": ft["vigi_id"],
+                        "technicianUserId": ft["technician_user"],
+                        "installedAt": ft["ubic_fecha"].isoformat(),
                         "tram_id": ft["tram_id"],
                         "tram_codigo": ft["tram_codigo"],
                         "lote_id": ft["lote_id"],
@@ -257,12 +276,49 @@ class RepositorioConfiguracion:
                 }
             )
 
-        return {
+        if tecnico:
+            lotes_features = [f for f in lotes_features if f["id"] in allowed]
+            trampas_features = [f for f in trampas_features if f["properties"]["lote_id"] in allowed]
+            celdas_features = []  # La retícula global no delimita una asignación técnica.
+        # Las copias publicadas de las capas auxiliares viven separadas del staging QGIS.
+        # La consulta sigue siendo compatible con bases que están todavía en 0014.
+        extras: list[dict[str, Any]] = []
+        has_aux = await self._con.scalar(text("SELECT to_regclass('sigat.entrada_predio') IS NOT NULL"))
+        if has_aux:
+            rows_aux = await self._con.execute(
+                text("""SELECT entr_id, lote_id, entr_nombre, entr_codigo,
+                       entr_observacion, entr_tipo_acceso, ST_AsGeoJSON(entr_geom) AS geom_json
+                  FROM sigat.entrada_predio WHERE pred_id=:pred_id ORDER BY entr_id"""),
+                {"pred_id": pred_id},
+            )
+            for row_aux in rows_aux.mappings():
+                if tecnico and row_aux["lote_id"] not in allowed:
+                    continue
+                extras.append({
+                    "type": "Feature", "id": row_aux["entr_id"],
+                    "geometry": json.loads(row_aux["geom_json"]),
+                    "properties": {
+                        "elem_id": row_aux["entr_id"], "lote_id": row_aux["lote_id"],
+                        "tipo_elemento": "entrada", "nombre": row_aux["entr_nombre"],
+                        "codigo": row_aux["entr_codigo"],
+                        "observaciones": row_aux["entr_observacion"],
+                        "tipo_acceso": row_aux["entr_tipo_acceso"],
+                    },
+                })
+        result = {
+            "elementos": {"type": "FeatureCollection", "features": extras},
             "predio": pred_feature,
             "lotes": {"type": "FeatureCollection", "features": lotes_features},
             "celdas": {"type": "FeatureCollection", "features": celdas_features},
             "trampas": {"type": "FeatureCollection", "features": trampas_features},
         }
+
+        import hashlib
+
+        result["revision"] = hashlib.sha256(
+            json.dumps(result, sort_keys=True, default=str, separators=(",", ":")).encode()
+        ).hexdigest()
+        return result
 
     async def limites_predio(self, pred_id: int) -> list[float] | None:
         """Bounding box [minx, miny, maxx, maxy] EPSG:4326 del predio."""

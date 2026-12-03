@@ -17,9 +17,9 @@ from contextlib import asynccontextmanager
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from sigat_api.compartido.errores import NoAutenticado
+from sigat_api.compartido.errores import NoAutenticado, ServicioNoDisponible
 from sigat_api.compartido.tipos import Actor
-from sigat_api.infra.db.motor import obtener_motor
+from sigat_api.infra.db.motor import obtener_motor, obtener_motor_eliminacion
 
 # Fija el actor y, en la misma consulta, comprueba que el token siga vigente: el token de acceso es
 # un JWT sin estado, así que sin esto una cuenta desactivada, eliminada, con otro rol o a la que el
@@ -67,6 +67,38 @@ async def transaccion(actor: Actor | None) -> AsyncIterator[AsyncConnection]:
                     "Su sesión ya no es válida (la cuenta cambió o se cerró). Inicie sesión de nuevo.",
                     codigo="SESION_REVOCADA",
                 )
+        yield con
+
+
+@asynccontextmanager
+async def transaccion_eliminacion(actor: Actor) -> AsyncIterator[AsyncConnection]:
+    """Cuenta distinta y transacción única para revocar sesiones y dar de baja.
+
+    El actor procede del JWT comprobado por la API. La base exige además que
+    session_user sea miembro del rol exclusivo creado por la revisión 0017.
+    """
+    try:
+        motor = obtener_motor_eliminacion()
+    except RuntimeError as exc:
+        raise ServicioNoDisponible(
+            "La eliminación auditada requiere configurar su cuenta de base de datos.",
+            codigo="ELIMINACION_NO_CONFIGURADA",
+        ) from exc
+    async with motor.begin() as con:
+        cuenta_valida = await con.scalar(text("""
+SELECT pg_catalog.pg_has_role(session_user, 'sigat_baja_executor', 'member')
+   AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles
+                    WHERE rolname = session_user AND (rolsuper OR rolbypassrls))"""))
+        if not cuenta_valida:
+            raise ServicioNoDisponible(
+                "La cuenta de eliminación no tiene el rol exclusivo requerido.",
+                codigo="ELIMINACION_CUENTA_INVALIDA",
+            )
+        vigente = await con.scalar(_FIJAR_ACTOR, _parametros(actor))
+        if not vigente:
+            raise NoAutenticado(
+                "Su sesión ya no es válida. Inicie sesión de nuevo.", codigo="SESION_REVOCADA"
+            )
         yield con
 
 

@@ -39,6 +39,72 @@ RAIZ = Path(__file__).resolve().parents[2]
 ANA = Actor(usua_id=2, rol=RolCodigo.PRODUCTOR, disp_id=None, cliente=Cliente.WEB)
 BRUNO = Actor(usua_id=3, rol=RolCodigo.PRODUCTOR, disp_id=None, cliente=Cliente.WEB)
 
+
+def test_publicacion_web_atomica_reintento_y_permisos(h, bd):
+    """Publica solo capas aprobadas; conserva los datos y rechaza un downgrade con entradas."""
+    from uuid import uuid4
+
+    from sigat_api.modules.configuracion.geografia_web import GeografiaWeb, Publicacion
+
+    admin = Actor(usua_id=4, rol=RolCodigo.ADMINISTRADOR, disp_id=None, cliente=Cliente.WEB)
+
+    def poly(x, y, d):
+        return {"type": "Polygon", "coordinates": [[[x, y], [x+d, y], [x+d, y+d], [x, y+d], [x, y]]]}
+
+    def feature(i, kind, geometry, **attrs):
+        return {"type": "Feature", "id": i, "geometry": geometry,
+                "properties": {"kind": kind, "name": i, **attrs}}
+
+    request = Publicacion(
+        operacion_id=uuid4(), titulo="Finca prueba web", mapa_base_revision="",
+        geojson={"type": "FeatureCollection", "features": [
+            feature("farm", "predio", poly(-72.48, 7.90, 0.01), code="WEB-001",
+                    producerUserId=2, municipalityId=1, declaredAreaHa=20,
+                    registrationTechnicianUserId=1),
+            feature("lot", "lote", poly(-72.479, 7.901, 0.003), code="WEB-L1"),
+            feature("gate", "entrada", {"type": "Point", "coordinates": [-72.478, 7.902]},
+                    lotId="lot", accessType="peatonal"),
+        ]},
+    )
+
+    async def run():
+        engine = create_async_engine(h.url(bd))
+        try:
+            async with engine.begin() as con:
+                await con.execute(text("""INSERT INTO sigat.usuario
+                    (usua_id,pers_cc,usua_usuario,rol_id,esta_id,usua_requiere_reinicio)
+                    SELECT 4,1001,'admin.web',r.rol_id,e.esta_id,true
+                    FROM sigat.rol r CROSS JOIN sigat.estado_registro e
+                    WHERE r.rol_codigo='ADMINISTRADOR' AND e.esta_descripcion='activo'"""))
+                await con.execute(text("SELECT set_config('sigat.usuario_actual','4',true)"))
+                await con.execute(text("""SELECT setval(pg_get_serial_sequence('sigat.predio','pred_id'),
+                    (SELECT max(pred_id) FROM sigat.predio))"""))
+                await con.execute(text("""SELECT setval(pg_get_serial_sequence('sigat.lote','lote_id'),
+                    (SELECT max(lote_id) FROM sigat.lote))"""))
+                result = await GeografiaWeb(con).publicar(admin, request)
+                assert (await GeografiaWeb(con).publicar(admin, request)) == result
+            async with engine.begin() as con:
+                await con.execute(text("SELECT set_config('sigat.usuario_actual','4',true)"))
+                mapa = await GeografiaWeb(con).predios.mapa(ANA, result["pred_id"], None)
+                assert len(mapa.lotes.features) == 1
+                assert len(mapa.elementos.features) == 1
+                assert (await con.scalar(text("SELECT count(*) FROM sigat.entrada_predio WHERE pred_id=:p"),
+                                         {"p": result["pred_id"]})) == 1
+                assert (await con.scalar(text("SELECT count(*) FROM sigat.publicacion_mapa WHERE pred_id=:p"),
+                                         {"p": result["pred_id"]})) == 1
+                with pytest.raises(NoEncontrado):
+                    await GeografiaWeb(con).predios.mapa(BRUNO, result["pred_id"], None)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+    reversal = h.alembic(bd, "downgrade", "0014")
+    assert reversal.returncode != 0
+    assert "Hay mapas publicados" in reversal.stderr
+    assert h.consulta(bd, "SELECT version_num FROM api.alembic_version") == [("0017",)]
+    assert h.consulta(bd, "SELECT count(*) FROM sigat.predio WHERE pred_codigo='WEB-001'") == [(1,)]
+
+
 T1 = (-72.497, 7.903)
 
 DATOS = """

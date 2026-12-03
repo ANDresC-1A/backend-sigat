@@ -8,6 +8,7 @@ from typing import Literal, Self
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 
 class Configuracion(BaseSettings):
@@ -22,6 +23,9 @@ class Configuracion(BaseSettings):
 
     # --- Base de datos SIGAT v9
     db_url: str = "postgresql+asyncpg://usuario:clave@localhost:5432/sigat"  # pragma: allowlist secret
+    # Cuenta PostgreSQL separada, miembro solo de sigat_baja_executor (0017).
+    # Sin esta URL la eliminación auditada no se habilita.
+    db_url_eliminacion: str | None = None
     db_esquema: str = "sigat"
     db_pool_tamano: int = 10
     db_pool_extra: int = 5
@@ -83,6 +87,13 @@ class Configuracion(BaseSettings):
     @model_validator(mode="after")
     def _exigencias_de_produccion(self) -> Self:
         """En producción no se arranca con valores inseguros."""
+        if self.db_url_eliminacion:
+            normal = make_url(self.db_url)
+            baja = make_url(self.db_url_eliminacion)
+            if baja.username == normal.username or baja.database != normal.database:
+                raise ValueError(
+                    "SIGAT_DB_URL_ELIMINACION debe usar otra cuenta en la misma base de datos"
+                )
         if self.entorno == "produccion":
             secreto = self.jwt_secreto.get_secret_value()
             problemas = []

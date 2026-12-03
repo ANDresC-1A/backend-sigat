@@ -515,14 +515,15 @@ class ServicioUsuarios:
             ),
         )
 
-    async def eliminar(self, actor: Actor, usua_id: int, s: e.EliminacionUsuario) -> e.ResultadoEliminacion:
+    async def eliminar(
+        self, actor: Actor, usua_id: int, s: e.EliminacionUsuario, jwt: str
+    ) -> e.ResultadoEliminacion:
         """``fn_eliminar_usuario`` decide: sin actividad -> borrado físico; con actividad -> baja
         definitiva. A sí mismo o al último administrador -> la BD lo impide (409)."""
         await self._vigente(usua_id)
         if usua_id == actor.usua_id:
             raise Conflicto("No puede eliminar su propia cuenta.", codigo="AUTO_ELIMINACION")
-        await self._repo.revocar_sesiones(usua_id, datetime.now(UTC))
-        resultado = await self._repo.eliminar_usuario(usua_id, s.motivo.strip())
+        resultado = await self._repo.eliminar_usuario(usua_id, s.motivo.strip(), jwt)
         log.info("usuario_eliminado", usua_id=usua_id, resultado=resultado, por=actor.usua_id)
         return e.ResultadoEliminacion(
             usua_id=usua_id,
@@ -553,17 +554,17 @@ class ServicioUsuarios:
         log.info("contrasena_asignada", usua_id=usua_id, por=actor.usua_id)
 
     async def asignaciones(self, actor: Actor, usua_id: int) -> list[e.AsignacionPredio]:
-        raise NoImplementado("Asignaciones de predio")
+        return [e.AsignacionPredio(**r) for r in await self._repo.asignaciones_predio(usua_id)]
 
     async def asignar_predio(
         self, actor: Actor, usua_id: int, s: e.NuevaAsignacionPredio
     ) -> e.AsignacionPredio:
         """La BD impide solapes (EXCLUDE usuario_predio_sin_solape) -> 409."""
-        raise NoImplementado("Asignación de predio")
+        return e.AsignacionPredio(**await self._repo.asignar_predio_web(actor, usua_id, s))
 
     async def cerrar_asignacion(self, actor: Actor, usua_id: int, usup_id: int) -> None:
         """No borra: fija ``usup_hasta = hoy``."""
-        raise NoImplementado("Cierre de asignación")
+        await self._repo.cerrar_asignacion_web(usua_id, usup_id)
 
 
 def _exigir_contrasena_valida(clave: str, usuario: str, correo: str) -> None:

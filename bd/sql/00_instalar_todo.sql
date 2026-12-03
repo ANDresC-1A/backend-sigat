@@ -25,4 +25,7 @@
 \ir 21_vistas_especies.sql
 \ir 22_vista_notificacion_app.sql
 \ir 23_ampliacion_v_planificacion.sql
+BEGIN;
+\ir 25_publicacion_mapa_segura.sql
+COMMIT;
 \echo 'SIGAT v9 instalado (sin cuentas de usuario: cree el primer administrador con el backend).'

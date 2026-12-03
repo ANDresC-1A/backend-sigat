@@ -2124,6 +2124,32 @@
         "title": "EstadoPlanificacion",
         "type": "string"
       },
+      "EstadoPredio": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "motivo": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Motivo",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activo",
+          "motivo",
+          "revision"
+        ],
+        "title": "EstadoPredio",
+        "type": "object"
+      },
       "EstadoRevision": {
         "description": "``sigat.d_estado_revision`` (visita).",
         "enum": [
@@ -3799,11 +3825,25 @@
           "celdas": {
             "$ref": "#/components/schemas/ColeccionGeoJson"
           },
+          "elementos": {
+            "$ref": "#/components/schemas/ColeccionGeoJson"
+          },
           "lotes": {
             "$ref": "#/components/schemas/ColeccionGeoJson"
           },
           "predio": {
             "$ref": "#/components/schemas/FeatureGeoJson"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
           },
           "trampas": {
             "$ref": "#/components/schemas/ColeccionGeoJson"
@@ -6392,6 +6432,17 @@
             "title": "Municipio",
             "type": "string"
           },
+          "pred_activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pred Activo"
+          },
           "pred_area": {
             "description": "[ha] área declarada.",
             "title": "Pred Area",
@@ -6582,6 +6633,27 @@
         "title": "Problema",
         "type": "object"
       },
+      "ProductorPredio": {
+        "additionalProperties": false,
+        "properties": {
+          "motivo": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Motivo",
+            "type": "string"
+          },
+          "usua_id": {
+            "title": "Usua Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "usua_id",
+          "motivo"
+        ],
+        "title": "ProductorPredio",
+        "type": "object"
+      },
       "ProgramaInspeccion": {
         "additionalProperties": false,
         "properties": {
@@ -6767,6 +6839,91 @@
           "creado_en"
         ],
         "title": "ProgramaInspeccion",
+        "type": "object"
+      },
+      "Publicacion": {
+        "additionalProperties": false,
+        "properties": {
+          "geojson": {
+            "additionalProperties": true,
+            "title": "Geojson",
+            "type": "object"
+          },
+          "mapa_base_revision": {
+            "maxLength": 5000000,
+            "title": "Mapa Base Revision",
+            "type": "string"
+          },
+          "operacion_id": {
+            "format": "uuid",
+            "title": "Operacion Id",
+            "type": "string"
+          },
+          "pred_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pred Id"
+          },
+          "recorrido_gps": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 20000,
+            "title": "Recorrido Gps",
+            "type": "array"
+          },
+          "titulo": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Titulo",
+            "type": "string"
+          },
+          "version_contrato": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Version Contrato",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operacion_id",
+          "titulo",
+          "mapa_base_revision",
+          "geojson"
+        ],
+        "title": "Publicacion",
+        "type": "object"
+      },
+      "PublicacionResultado": {
+        "additionalProperties": false,
+        "properties": {
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          },
+          "pred_id": {
+            "title": "Pred Id",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pred_id",
+          "revision",
+          "mensaje"
+        ],
+        "title": "PublicacionResultado",
         "type": "object"
       },
       "PuntoMtd": {
@@ -9255,6 +9412,35 @@
         ],
         "title": "VistaPreviaEliminacion",
         "type": "object"
+      },
+      "VistaPreviaEstado": {
+        "additionalProperties": false,
+        "properties": {
+          "actividades_pendientes": {
+            "title": "Actividades Pendientes",
+            "type": "integer"
+          },
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "pred_id": {
+            "title": "Pred Id",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pred_id",
+          "activo",
+          "actividades_pendientes",
+          "revision"
+        ],
+        "title": "VistaPreviaEstado",
+        "type": "object"
       }
     }
   },
@@ -9462,6 +9648,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -9472,6 +9669,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Historial de actividad de mis lotes (visitas, aplicaciones, cosechas, correcciones)",
@@ -9619,6 +9827,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -9629,6 +9848,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Informe de actividades de técnicos (realizadas y no realizadas)",
@@ -9727,6 +9957,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -9737,6 +9978,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Panel del administrador",
@@ -9868,6 +10120,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -9878,6 +10141,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Aplicaciones fitosanitarias",
@@ -9983,6 +10257,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -9993,6 +10278,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Registrar aplicación (idempotente por apli_registro_id)",
@@ -10110,6 +10406,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -10120,6 +10427,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Corregir o anular una aplicación",
@@ -10227,6 +10545,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -10237,6 +10566,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Paso 1: declarar el archivo y obtener la URL de subida",
@@ -10344,6 +10684,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -10354,6 +10705,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Metadatos del archivo",
@@ -10461,6 +10823,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -10471,6 +10844,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Paso 2: avisar que el PUT a la URL firmada terminó",
@@ -10571,6 +10955,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -10581,6 +10976,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Descargar (redirige a una URL firmada corta)",
@@ -10687,6 +11093,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -10697,6 +11114,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Paso 2 (alternativo): subir el binario a través de la API",
@@ -10896,6 +11324,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -10906,6 +11345,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Bitácora de auditoría (RF-083)",
@@ -11006,6 +11456,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -11016,6 +11477,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Cambiar mi contraseña",
@@ -11081,6 +11553,17 @@
               "application/problem+json": {}
             },
             "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
           },
           "501": {
             "content": {
@@ -11182,6 +11665,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -11192,6 +11686,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Cerrar sesión",
@@ -11257,6 +11762,17 @@
               "application/problem+json": {}
             },
             "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
           },
           "501": {
             "content": {
@@ -11325,6 +11841,17 @@
               "application/problem+json": {}
             },
             "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
           },
           "501": {
             "content": {
@@ -11419,6 +11946,17 @@
               "application/problem+json": {}
             },
             "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
           },
           "501": {
             "content": {
@@ -11527,6 +12065,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -11537,6 +12086,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Usuario de la sesión actual",
@@ -11638,6 +12198,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -11648,6 +12219,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Catálogos disponibles",
@@ -11768,6 +12350,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -11778,6 +12371,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Valores de un catálogo",
@@ -11892,6 +12496,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -11902,6 +12517,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Reemplazar los valores de un catálogo editable",
@@ -12033,6 +12659,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -12043,6 +12680,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Cosechas",
@@ -12148,6 +12796,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -12158,6 +12817,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Registrar cosecha esperada/real",
@@ -12275,6 +12945,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -12285,6 +12966,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Corregir o anular una cosecha (p. ej. añadir lo real)",
@@ -12392,6 +13084,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -12402,6 +13105,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Ligar una foto almacenada a su lectura/hallazgo/visita/actividad",
@@ -12503,6 +13217,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -12513,6 +13238,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Departamentos (DANE)",
@@ -12630,6 +13366,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -12640,6 +13387,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Municipios (DANE, Divipola)",
@@ -12804,6 +13562,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -12814,6 +13583,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Lecturas vigentes",
@@ -12931,6 +13711,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -12941,6 +13732,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Rechazar/anular una lectura (versión n+1 anulada)",
@@ -13058,6 +13860,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -13068,6 +13881,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Corregir especímenes (versión n+1)",
@@ -13175,6 +13999,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -13185,11 +14020,294 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Todas las versiones de una lectura (RF-052)",
         "tags": [
           "Visitas y lecturas"
+        ]
+      }
+    },
+    "/api/v1/levantamientos/capacidad": {
+      "get": {
+        "operationId": "capacidad_publicacion_api_v1_levantamientos_capacidad_get",
+        "parameters": [
+          {
+            "description": "Bearer <token de acceso>",
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer <token de acceso>",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Capacidad Publicacion Api V1 Levantamientos Capacidad Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Capacidad Publicacion",
+        "tags": [
+          "Geografía web"
+        ]
+      }
+    },
+    "/api/v1/levantamientos/confirmacion": {
+      "post": {
+        "operationId": "publicar_api_v1_levantamientos_confirmacion_post",
+        "parameters": [
+          {
+            "description": "Bearer <token de acceso>",
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer <token de acceso>",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Publicacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicacionResultado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Publicar",
+        "tags": [
+          "Geografía web"
         ]
       }
     },
@@ -13322,6 +14440,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -13332,6 +14461,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Lotes visibles para mí (técnico: asignados)",
@@ -13438,6 +14578,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -13448,6 +14599,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Detalle del lote",
@@ -13562,6 +14724,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -13572,6 +14745,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Actualizar lote",
@@ -13682,6 +14866,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -13692,6 +14887,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Actividad reciente del lote",
@@ -13808,6 +15014,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -13818,6 +15035,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Concepto vigente a una fecha (RF-024)",
@@ -13928,6 +15156,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -13938,6 +15177,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Conceptos de aptitud emitidos (todas las versiones)",
@@ -14061,6 +15311,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -14071,6 +15332,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Etapa fenológica derivada y declarada (RN-012)",
@@ -14181,6 +15453,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -14191,6 +15474,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Versiones de la geometría (ADR-06)",
@@ -14305,6 +15599,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -14315,6 +15620,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Nueva versión de la geometría del lote",
@@ -14473,6 +15789,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -14483,6 +15810,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Historial del lote",
@@ -14627,6 +15965,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -14637,6 +15986,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Serie del MTD por periodo",
@@ -14781,6 +16141,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -14791,11 +16162,162 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Serie de MTD por especie",
         "tags": [
           "Lotes"
+        ]
+      }
+    },
+    "/api/v1/lotes/{lote_id}/opciones-trampa": {
+      "get": {
+        "operationId": "opciones_trampa_api_v1_lotes__lote_id__opciones_trampa_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lote_id",
+            "required": true,
+            "schema": {
+              "title": "Lote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Bearer <token de acceso>",
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer <token de acceso>",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Opciones Trampa Api V1 Lotes  Lote Id  Opciones Trampa Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Opciones Trampa",
+        "tags": [
+          "Geografía web"
         ]
       }
     },
@@ -14901,6 +16423,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -14911,6 +16444,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Periodos de trampeo del lote",
@@ -15030,6 +16574,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -15040,6 +16595,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Recálculos del MTD de un periodo",
@@ -15146,6 +16712,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -15156,6 +16733,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Programa vigente del lote (móvil)",
@@ -15262,6 +16850,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -15272,6 +16871,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Resumen fitosanitario (MTD, umbral, concepto)",
@@ -15418,6 +17028,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -15428,6 +17049,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Mis planificaciones",
@@ -15533,6 +17165,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -15543,6 +17186,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Crear planificación (productor) o actividad (técnico)",
@@ -15657,6 +17311,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -15667,6 +17332,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "A quién puedo dirigir una planificación",
@@ -15784,6 +17460,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -15794,6 +17481,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Lotes que puedo asignar",
@@ -15901,6 +17599,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -15911,6 +17620,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Detalle de la planificación",
@@ -16028,6 +17748,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -16038,6 +17769,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Aceptar (solo productor)",
@@ -16164,6 +17906,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -16174,6 +17927,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Registrar el resultado de la actividad en un lote (solo técnico)",
@@ -16291,6 +18055,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -16301,6 +18076,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Rechazar con motivo (solo productor)",
@@ -16402,6 +18188,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -16412,6 +18209,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Predios visibles para mí",
@@ -16518,6 +18326,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -16528,6 +18347,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Detalle del predio",
@@ -16642,6 +18472,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -16652,11 +18493,308 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Actualizar predio (cartografía)",
         "tags": [
           "Predios"
+        ]
+      }
+    },
+    "/api/v1/predios/{pred_id}/estado": {
+      "post": {
+        "operationId": "estado_api_v1_predios__pred_id__estado_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pred_id",
+            "required": true,
+            "schema": {
+              "title": "Pred Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Bearer <token de acceso>",
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer <token de acceso>",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstadoPredio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Predio"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Estado",
+        "tags": [
+          "Geografía web"
+        ]
+      }
+    },
+    "/api/v1/predios/{pred_id}/estado/previsualizacion": {
+      "get": {
+        "operationId": "preview_api_v1_predios__pred_id__estado_previsualizacion_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pred_id",
+            "required": true,
+            "schema": {
+              "title": "Pred Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Bearer <token de acceso>",
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer <token de acceso>",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaPreviaEstado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "Geografía web"
         ]
       }
     },
@@ -16768,6 +18906,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -16778,6 +18927,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Fijar el límite del predio",
@@ -16894,6 +19054,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -16904,6 +19075,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Crear lote",
@@ -17027,6 +19209,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -17037,6 +19230,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Capas GeoJSON del predio para MapLibre",
@@ -17143,6 +19347,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -17153,6 +19368,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Versión vigente del paquete de campo",
@@ -17278,6 +19504,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -17288,11 +19525,170 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Descargar el paquete de campo (ADR-09)",
         "tags": [
           "Predios"
+        ]
+      }
+    },
+    "/api/v1/predios/{pred_id}/productor": {
+      "post": {
+        "operationId": "productor_api_v1_predios__pred_id__productor_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pred_id",
+            "required": true,
+            "schema": {
+              "title": "Pred Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Bearer <token de acceso>",
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer <token de acceso>",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductorPredio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Predio"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Productor",
+        "tags": [
+          "Geografía web"
         ]
       }
     },
@@ -17411,6 +19807,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -17421,6 +19828,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Programa de inspección vigente (o a una fecha)",
@@ -17531,6 +19949,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -17541,6 +19970,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Historial de versiones del programa",
@@ -17655,6 +20095,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -17665,6 +20116,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Crear nueva versión del programa (ADR-05)",
@@ -17771,6 +20233,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -17781,6 +20254,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Retícula del predio",
@@ -17897,6 +20381,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -17907,6 +20402,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Crear retícula",
@@ -18004,6 +20510,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -18014,6 +20531,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Estado de mi cultivo (todos mis lotes)",
@@ -18145,6 +20673,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -18155,6 +20694,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Registros de campo por revisar",
@@ -18262,6 +20812,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -18272,6 +20833,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Detalle del registro en revisión",
@@ -18379,6 +20951,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -18389,6 +20972,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Aceptar el registro (visita)",
@@ -18506,6 +21100,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -18516,6 +21121,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Pasar a 'en revisión' con motivo",
@@ -18617,6 +21233,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -18627,6 +21254,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Roles del sistema",
@@ -18777,6 +21415,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -18787,6 +21436,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Enviar un lote de operaciones idempotentes",
@@ -18888,6 +21548,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -18898,6 +21569,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Consultar las operaciones recibidas y su resultado",
@@ -19073,6 +21755,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -19083,6 +21776,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Trampas visibles (por lote o predio)",
@@ -19188,6 +21892,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -19198,6 +21913,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Crear trampa con su ubicación",
@@ -19359,6 +22085,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -19369,6 +22106,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Buscar por código ICA (QR o digitado)",
@@ -19475,6 +22223,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -19485,6 +22244,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Detalle de la trampa",
@@ -19599,6 +22369,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -19609,6 +22390,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Actualizar trampa (estado, atrayente)",
@@ -19719,6 +22511,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -19729,6 +22532,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Historial de ubicaciones",
@@ -19843,6 +22657,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -19853,6 +22678,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Reubicar o reasignar la trampa (cierra la ubicación vigente)",
@@ -20000,6 +22836,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -20010,6 +22857,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Usuarios",
@@ -20115,6 +22973,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -20125,6 +22994,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Crear usuario",
@@ -20231,6 +23111,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -20241,6 +23132,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Detalle de usuario",
@@ -20355,6 +23257,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -20365,6 +23278,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Editar usuario (nombre, correo, teléfono, usuario, rol, cédula)",
@@ -20481,6 +23405,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -20491,6 +23426,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Activar o desactivar usuario",
@@ -20597,6 +23543,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -20607,6 +23564,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Antes de eliminar: ¿se borrará o se dará de baja?",
@@ -20722,6 +23690,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -20732,6 +23711,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Eliminar usuario (borra si no tiene actividad; si la tiene, baja definitiva)",
@@ -20842,6 +23832,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -20852,6 +23853,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Predios asignados",
@@ -20966,6 +23978,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -20976,6 +23999,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Asignar predio",
@@ -21084,6 +24118,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -21094,6 +24139,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Cerrar asignación (no borra: fija la fecha de fin)",
@@ -21204,6 +24260,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -21214,6 +24281,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Asignar una contraseña nueva (el administrador se la entrega a la persona)",
@@ -21379,6 +24457,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -21389,6 +24478,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Visitas de inspección",
@@ -21496,6 +24596,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -21506,6 +24617,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Visita con sus lecturas",
@@ -21604,6 +24726,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -21614,6 +24747,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Resumen de la pantalla de inicio de mi rol",
@@ -21743,6 +24887,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -21753,6 +24908,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Mi bandeja: avisos no leídos, más reciente primero",
@@ -21850,6 +25016,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -21860,6 +25037,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Número de avisos sin leer",
@@ -21950,6 +25138,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -21960,6 +25159,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Marcar todos como leídos",
@@ -22059,6 +25269,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -22069,6 +25290,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Marcar un aviso como leído",
@@ -22166,6 +25398,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -22176,6 +25419,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Mi perfil",
@@ -22273,6 +25527,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -22283,6 +25548,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Quitar foto de perfil",
@@ -22388,6 +25664,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -22398,6 +25685,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Poner foto de perfil (archivo ya subido)",
@@ -22499,6 +25797,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -22509,6 +25818,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Predios a los que tengo acceso hoy",
@@ -22606,6 +25926,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -22616,6 +25947,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Mis preferencias de aviso",
@@ -22721,6 +26063,17 @@
             },
             "description": "Unprocessable Content"
           },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -22731,6 +26084,17 @@
               "application/problem+json": {}
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Guardar preferencias de aviso",

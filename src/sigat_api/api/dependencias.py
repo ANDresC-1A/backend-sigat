@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sigat_api.compartido.errores import NoAutenticado, Prohibido
 from sigat_api.compartido.tipos import Actor
 from sigat_api.config import Configuracion, obtener_configuracion
-from sigat_api.infra.db.sesion import transaccion
+from sigat_api.infra.db.sesion import transaccion, transaccion_eliminacion
 from sigat_api.infra.seguridad.tokens import ServicioTokens
 from sigat_api.modules.identidad.permisos import permitido
 
@@ -66,3 +66,11 @@ async def conexion_publica() -> AsyncIterator[AsyncConnection]:
 
 ConexionDep = Annotated[AsyncConnection, Depends(conexion)]
 ConexionPublicaDep = Annotated[AsyncConnection, Depends(conexion_publica)]
+
+
+async def conexion_eliminacion(actor: ActorDep) -> AsyncIterator[AsyncConnection]:
+    async with transaccion_eliminacion(actor) as con:
+        yield con
+
+
+ConexionEliminacionDep = Annotated[AsyncConnection, Depends(conexion_eliminacion)]

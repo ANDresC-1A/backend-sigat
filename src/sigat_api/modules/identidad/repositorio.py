@@ -12,7 +12,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from sigat_api.compartido.errores import NoImplementado
+from sigat_api.compartido.tipos import Actor
 from sigat_api.infra.db.sesion import transaccion
+from sigat_api.modules.identidad.esquemas import NuevaAsignacionPredio
 
 # Columnas comunes de la sesión de un usuario (persona + rol + estado + fila hija del rol).
 _SELECT_USUARIO = """
@@ -38,6 +40,95 @@ SELECT u.usua_id, u.usua_usuario, u.usua_contrasena, u.usua_proveedor, u.usua_re
 class RepositorioIdentidad:
     def __init__(self, con: AsyncConnection) -> None:
         self._con = con
+
+    async def asignaciones_predio(self, usua_id: int) -> list[dict[str, Any]]:
+        rows = (
+            (
+                await self._con.execute(
+                    text("""SELECT up.usup_id,up.usua_id,up.pred_id,p.pred_nombre,
+          up.usup_desde AS desde,up.usup_hasta AS hasta,up.usup_asignado_por AS asignado_por
+          FROM sigat.usuario_predio up JOIN sigat.predio p USING(pred_id)
+          WHERE up.usua_id=:u ORDER BY up.usup_desde DESC,up.usup_id DESC"""),
+                    {"u": usua_id},
+                )
+            )
+            .mappings()
+            .all()
+        )
+
+        return [dict(r) for r in rows]
+
+    async def asignar_predio_web(
+        self, actor: Actor, usua_id: int, s: NuevaAsignacionPredio
+    ) -> dict[str, Any]:
+        from sigat_api.compartido.errores import Conflicto, NoEncontrado, ReglaNegocio
+
+        # Una misma cuenta se serializa para impedir altas simultáneas solapadas.
+        row = (
+            (
+                await self._con.execute(
+                    text("""SELECT r.rol_codigo FROM sigat.usuario u JOIN sigat.rol r USING(rol_id)
+          JOIN sigat.estado_registro e USING(esta_id) WHERE u.usua_id=:u AND u.usua_eliminado_en IS NULL
+          AND e.esta_descripcion='activo' FOR UPDATE OF u"""),
+                    {"u": usua_id},
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if not row:
+            raise NoEncontrado("El usuario no existe o está inactivo.")
+        if row["rol_codigo"] not in ("AGRONOMO_SUPERVISOR", "TECNICO"):
+            raise ReglaNegocio(
+                "El productor se vincula como propietario. Asigne aquí la supervisión o la habilitación territorial del técnico."
+            )
+        if not await self._con.scalar(
+            text("SELECT EXISTS(SELECT 1 FROM sigat.predio WHERE pred_id=:p)"), {"p": s.pred_id}
+        ):
+            raise ReglaNegocio("La finca no existe.")
+        if s.hasta is not None and s.hasta <= s.desde:
+            raise ReglaNegocio("La fecha de fin debe ser posterior al inicio.")
+        overlap = await self._con.scalar(
+            text("""SELECT EXISTS(SELECT 1 FROM sigat.usuario_predio WHERE usua_id=:u AND pred_id=:p
+          AND daterange(usup_desde,usup_hasta,'[)') && daterange(CAST(:d AS date),CAST(:h AS date),'[)'))"""),
+            {"u": usua_id, "p": s.pred_id, "d": s.desde, "h": s.hasta},
+        )
+        if overlap:
+            raise Conflicto("Ya existe una asignación que se cruza con esas fechas.")
+        aid = await self._con.scalar(
+            text("""INSERT INTO sigat.usuario_predio(usua_id,pred_id,usup_desde,usup_hasta,usup_asignado_por)
+          VALUES(:u,:p,:d,:h,:a) RETURNING usup_id"""),
+            {"u": usua_id, "p": s.pred_id, "d": s.desde, "h": s.hasta, "a": actor.usua_id},
+        )
+        return next(r for r in await self.asignaciones_predio(usua_id) if r["usup_id"] == aid)
+
+    async def cerrar_asignacion_web(self, usua_id: int, usup_id: int) -> None:
+        from sigat_api.compartido.errores import Conflicto, NoEncontrado
+
+        vigente = (
+            (await self._con.execute(
+                text("""SELECT usup_desde,usup_hasta FROM sigat.usuario_predio
+                  WHERE usup_id=:a AND usua_id=:u FOR UPDATE"""), {"u": usua_id, "a": usup_id}
+            )).mappings().first()
+        )
+        if vigente is None:
+            raise NoEncontrado("La asignación no existe para este usuario.")
+        hoy = await self._con.scalar(text("SELECT CURRENT_DATE"))
+        if vigente["usup_desde"] >= hoy and (
+            vigente["usup_hasta"] is None or vigente["usup_hasta"] > hoy
+        ):
+            raise Conflicto(
+                "El esquema actual no permite cerrar una asignación que empieza hoy o después "
+                "sin borrar su historial. Requiere una decisión del modelo de datos."
+            )
+
+        row = await self._con.scalar(
+            text("""UPDATE sigat.usuario_predio SET usup_hasta=CURRENT_DATE
+          WHERE usup_id=:a AND usua_id=:u AND (usup_hasta IS NULL OR usup_hasta>CURRENT_DATE) RETURNING usup_id"""),
+            {"u": usua_id, "a": usup_id},
+        )
+        if row is None:
+            return
 
     # ------------------------------------------------------------ autenticación
     async def fijar_actor(self, usua_id: int) -> None:
@@ -298,6 +389,8 @@ SELECT u.usua_id, p.pers_nombre || ' ' || p.pers_apellido AS nombre, u.usua_usua
 SELECT DISTINCT ON (p.pred_id) p.pred_id, p.pred_nombre, a.origen
   FROM sigat.v_acceso_predio a JOIN sigat.predio p ON p.pred_id = a.pred_id
  WHERE a.usua_id = :u
+ AND (NOT EXISTS(SELECT 1 FROM sigat.usuario u JOIN sigat.rol r USING(rol_id) WHERE u.usua_id=:u AND r.rol_codigo='TECNICO')
+ OR EXISTS(SELECT 1 FROM sigat.fn_lotes_visibles(:u) lv JOIN sigat.lote l USING(lote_id) WHERE l.pred_id=p.pred_id))
  ORDER BY p.pred_id, a.origen"""
         filas = await self._con.execute(text(sql), {"u": usua_id})
         return [dict(f) for f in filas.mappings()]
@@ -512,10 +605,11 @@ SELECT :cc, :cen,
             await self._con.scalar(text("SELECT sigat.fn_usuario_tiene_actividad(:u)"), {"u": usua_id})
         )
 
-    async def eliminar_usuario(self, usua_id: int, motivo: str) -> str:
+    async def eliminar_usuario(self, usua_id: int, motivo: str, jwt: str) -> str:
         return str(
             await self._con.scalar(
-                text("SELECT sigat.fn_eliminar_usuario(:u, :m)"), {"u": usua_id, "m": motivo}
+                text("SELECT sigat.fn_eliminar_usuario_autorizado(:u, :m, :jwt)"),
+                {"u": usua_id, "m": motivo, "jwt": jwt},
             )
         )
 

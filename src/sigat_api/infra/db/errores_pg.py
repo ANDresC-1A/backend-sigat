@@ -11,7 +11,13 @@ from typing import Any
 
 from sqlalchemy.exc import DBAPIError
 
-from sigat_api.compartido.errores import Conflicto, ErrorDominio, Prohibido, ReglaNegocio
+from sigat_api.compartido.errores import (
+    Conflicto,
+    ErrorDominio,
+    ErrorInternoBaseDatos,
+    Prohibido,
+    ReglaNegocio,
+)
 
 # SQLSTATE -> (clase de error, código estable)
 _MAPA: dict[str, tuple[type[ErrorDominio], str]] = {
@@ -142,7 +148,9 @@ def traducir(error: DBAPIError) -> ErrorDominio:
     if restriccion and restriccion in _RESTRICCIONES:
         clase, codigo, mensaje = _RESTRICCIONES[restriccion]
         return clase(mensaje, codigo=codigo)
-    clase, codigo = _MAPA.get(sqlstate, (ReglaNegocio, "ERROR_BD"))
+    # Errores de esquema (p. ej. 42703 columna ausente) son fallos del servidor,
+    # nunca un 422 atribuible al cuerpo de la solicitud.
+    clase, codigo = _MAPA.get(sqlstate, (ErrorInternoBaseDatos, "ERROR_BD_INTERNO"))
     if sqlstate in _SQLSTATE_CON_MENSAJE:
         mensaje = str(getattr(pg, "message", "") or "").strip()
         if mensaje:

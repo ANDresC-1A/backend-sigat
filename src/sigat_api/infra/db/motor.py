@@ -12,10 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sigat_api.config import Configuracion
 
 _motor: AsyncEngine | None = None
+_motor_eliminacion: AsyncEngine | None = None
 
 
 def crear_motor(cfg: Configuracion) -> AsyncEngine:
-    global _motor
+    global _motor, _motor_eliminacion
     if _motor is None:
         _motor = create_async_engine(
             cfg.db_url,
@@ -31,6 +32,21 @@ def crear_motor(cfg: Configuracion) -> AsyncEngine:
                 }
             },
         )
+    if cfg.db_url_eliminacion and _motor_eliminacion is None:
+        _motor_eliminacion = create_async_engine(
+            cfg.db_url_eliminacion,
+            pool_size=2,
+            max_overflow=0,
+            pool_pre_ping=True,
+            connect_args={
+                "server_settings": {
+                    "search_path": f"{cfg.db_esquema}, public",
+                    "statement_timeout": str(cfg.db_timeout_sentencia_ms),
+                    "application_name": "sigat-baja-usuarios",
+                    "timezone": "UTC",
+                }
+            },
+        )
     return _motor
 
 
@@ -40,8 +56,17 @@ def obtener_motor() -> AsyncEngine:
     return _motor
 
 
+def obtener_motor_eliminacion() -> AsyncEngine:
+    if _motor_eliminacion is None:
+        raise RuntimeError("La cuenta de eliminación no está configurada")
+    return _motor_eliminacion
+
+
 async def cerrar_motor() -> None:
-    global _motor
+    global _motor, _motor_eliminacion
+    if _motor_eliminacion is not None:
+        await _motor_eliminacion.dispose()
+        _motor_eliminacion = None
     if _motor is not None:
         await _motor.dispose()
         _motor = None

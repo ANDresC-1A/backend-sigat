@@ -3,13 +3,13 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
+from sqlalchemy import text
 
-from sigat_api.api.dependencias import requiere
-from sigat_api.api.fabricas import servicio_auditoria, servicio_usuarios
+from sigat_api.api.dependencias import ConexionDep, requiere
+from sigat_api.api.fabricas import servicio_auditoria, servicio_usuarios, servicio_usuarios_eliminacion
 from sigat_api.api.v1 import esquemas_compuestos as c
 from sigat_api.api.v1.comunes import ERRORES, Cursor
-from sigat_api.compartido.errores import NoImplementado
 from sigat_api.compartido.esquemas import Pagina
 from sigat_api.compartido.tipos import Actor, RolCodigo
 from sigat_api.modules.auditoria import esquemas as ea
@@ -23,9 +23,32 @@ Usuarios = Annotated[ServicioUsuarios, Depends(servicio_usuarios)]
 
 
 @router.get("/admin/resumen", response_model=c.ResumenAdministracion, summary="Panel del administrador")
-async def resumen(actor: Admin) -> c.ResumenAdministracion:
+async def resumen(
+    actor: Admin, con: ConexionDep, auditoria: Annotated[ServicioAuditoria, Depends(servicio_auditoria)]
+) -> c.ResumenAdministracion:
     """Compone identidad (usuarios/roles), configuración (trampas/predios/programa) y auditoría."""
-    raise NoImplementado("Panel del administrador")
+    row = (
+        (
+            await con.execute(
+                text("""SELECT
+      (SELECT count(*) FROM sigat.usuario u JOIN sigat.estado_registro e USING(esta_id) WHERE e.esta_descripcion='activo' AND u.usua_eliminado_en IS NULL) usuarios_activos,
+      (SELECT count(*) FROM sigat.rol) roles,(SELECT count(*) FROM sigat.trampa) trampas,
+      (SELECT count(*) FROM sigat.predio) predios""")
+            )
+        )
+        .mappings()
+        .one()
+    )
+    revision = await con.scalar(text("SELECT version_num FROM api.alembic_version"))
+    return c.ResumenAdministracion(
+        **dict(row),
+        sistema=[
+            c.IndicadorSistema(etiqueta="Base de datos", valor="Conectada", tono="ok"),
+            c.IndicadorSistema(etiqueta="Revisión del esquema", valor=str(revision), tono="ok"),
+        ],
+        recientes=await auditoria.recientes(actor, 8),
+        pendientes=[],
+    )
 
 
 @router.get("/roles", response_model=list[e.Rol], summary="Roles del sistema")
@@ -80,10 +103,12 @@ async def vista_previa_eliminacion(usua_id: int, actor: Admin, svc: Usuarios) ->
     summary="Eliminar usuario (borra si no tiene actividad; si la tiene, baja definitiva)",
 )
 async def eliminar(
-    usua_id: int, s: e.EliminacionUsuario, actor: Admin, svc: Usuarios
+    usua_id: int, s: e.EliminacionUsuario, actor: Admin, request: Request,
+    svc: Annotated[ServicioUsuarios, Depends(servicio_usuarios_eliminacion)],
 ) -> e.ResultadoEliminacion:
     """POST con cuerpo (y no DELETE) porque la eliminación exige motivo y su resultado varía."""
-    return await svc.eliminar(actor, usua_id, s)
+    jwt = request.headers["authorization"][7:].strip()
+    return await svc.eliminar(actor, usua_id, s, jwt)
 
 
 @router.post(

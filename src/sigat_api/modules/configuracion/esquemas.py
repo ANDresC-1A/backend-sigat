@@ -22,6 +22,7 @@ from sigat_api.compartido.esquemas import (
 
 # ------------------------------------------------------------------ predio
 class Predio(Esquema):
+    pred_activo: bool | None = None
     pred_id: int
     pred_codigo: str | None
     pred_nombre: str
@@ -54,6 +55,10 @@ class EntradaGeometria(Esquema):
 class MapaPredio(Esquema):
     """Capas para MapLibre (web y móvil). Todas en EPSG:4326."""
 
+    revision: str | None = None
+    elementos: ColeccionGeoJson = Field(
+        default_factory=lambda: ColeccionGeoJson(type="FeatureCollection", features=[])
+    )
     predio: FeatureGeoJson
     lotes: ColeccionGeoJson
     celdas: ColeccionGeoJson

@@ -207,7 +207,10 @@ class RepoFalsoPaquete:
             }
         ]
 
-    async def mapa_predio(self, pred_id: int, instante: datetime) -> dict[str, Any]:
+    async def lotes_visibles(self, usua_id, pred_id):
+        return []
+
+    async def mapa_predio(self, pred_id: int, instante: datetime, usua_id=None) -> dict[str, Any]:
         return {
             "predio": {
                 "type": "Feature",

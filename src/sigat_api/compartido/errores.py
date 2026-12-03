@@ -57,6 +57,20 @@ class ReglaNegocio(ErrorDominio):
     titulo = "Los datos no cumplen una regla del programa"
 
 
+class ErrorInternoBaseDatos(ErrorDominio):
+    """Fallo de infraestructura o esquema; no es un dato inválido del usuario."""
+
+    estado_http = 500
+    codigo = "ERROR_BD_INTERNO"
+    titulo = "Error interno"
+
+
+class ServicioNoDisponible(ErrorDominio):
+    estado_http = 503
+    codigo = "SERVICIO_NO_DISPONIBLE"
+    titulo = "Servicio temporalmente no disponible"
+
+
 class PreCondicionFallida(ErrorDominio):
     """If-Match / versión esperada no coincide (concurrencia optimista)."""
 

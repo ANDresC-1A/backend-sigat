@@ -11,7 +11,7 @@ from functools import lru_cache
 
 from fastapi import Depends
 
-from sigat_api.api.dependencias import ConexionDep, ConexionPublicaDep, configuracion
+from sigat_api.api.dependencias import ConexionDep, ConexionEliminacionDep, ConexionPublicaDep, configuracion
 from sigat_api.compartido.contratos import PertenenciaTrampa
 from sigat_api.config import Configuracion
 from sigat_api.infra.almacenamiento.objetos import AlmacenS3
@@ -108,6 +108,10 @@ def servicio_perfil(
 
 
 def servicio_usuarios(con: ConexionDep) -> ServicioUsuarios:
+    return ServicioUsuarios(RepositorioIdentidad(con))
+
+
+def servicio_usuarios_eliminacion(con: ConexionEliminacionDep) -> ServicioUsuarios:
     return ServicioUsuarios(RepositorioIdentidad(con))
 
 

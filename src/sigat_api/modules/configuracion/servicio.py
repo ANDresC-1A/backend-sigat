@@ -93,7 +93,7 @@ class ServicioPredios:
         """``instante`` permite ver el contorno vigente en una fecha pasada (ADR-06)."""
         if not await self._repo.predio_visible(actor.usua_id, pred_id):
             raise NoEncontrado("El predio no existe o no tiene acceso a él.", codigo="PREDIO_NO_ENCONTRADO")
-        mapa_dict = await self._repo.mapa_predio(pred_id, instante or datetime.now(UTC))
+        mapa_dict = await self._repo.mapa_predio(pred_id, instante or datetime.now(UTC), actor.usua_id)
         return e.MapaPredio(**mapa_dict)
 
 
@@ -566,6 +566,13 @@ class ServicioReticula:
 
 
 class ServicioPaqueteCampo:
+    async def _hash_para_actor(self, actor: Actor, pred_id: int, original: str) -> str:
+        if actor.rol.value != "TECNICO":
+            return original.strip()
+        rows = await self._repo.lotes_visibles(actor.usua_id, pred_id)
+        scope = sorted(r["lote_id"] for r in rows)
+        return hashlib.sha256((original.strip() + json.dumps(scope)).encode()).hexdigest()
+
     def __init__(self, repo: RepositorioConfiguracion) -> None:
         self._repo = repo
 
@@ -575,8 +582,10 @@ class ServicioPaqueteCampo:
             raise NoEncontrado("El predio no existe o no tiene acceso a él.", codigo="PREDIO_NO_ENCONTRADO")
         paquete = await self._repo.paquete_vigente(pred_id)
         if paquete is None:
-            return await self.generar(pred_id, "Generación inicial bajo demanda")
-        return e.PaqueteCampoInfo(**paquete)
+            paquete = (await self.generar(pred_id, "Generación inicial bajo demanda")).model_dump()
+        return e.PaqueteCampoInfo(
+            **{**paquete, "paqu_hash": await self._hash_para_actor(actor, pred_id, paquete["paqu_hash"])}
+        )
 
     async def contenido(
         self, actor: Actor, pred_id: int, si_no_coincide: str | None
@@ -592,7 +601,7 @@ class ServicioPaqueteCampo:
             info = await self.generar(pred_id, "Generación inicial bajo demanda")
             paquete = info.model_dump()
 
-        paqu_hash = paquete["paqu_hash"].strip()
+        paqu_hash = await self._hash_para_actor(actor, pred_id, paquete["paqu_hash"])
         if si_no_coincide is not None:
             etag = si_no_coincide.strip().strip('"')
             if etag == paqu_hash:
@@ -612,7 +621,7 @@ class ServicioPaqueteCampo:
             )
         programa = e.ProgramaInspeccion(**prog_dict)
 
-        mapa_dict = await self._repo.mapa_predio(pred_id, ahora)
+        mapa_dict = await self._repo.mapa_predio(pred_id, ahora, actor.usua_id)
         mapa = e.MapaPredio(**mapa_dict)
 
         catalogos = await self._repo.catalogos_paquete()

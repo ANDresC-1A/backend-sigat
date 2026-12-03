@@ -42,7 +42,9 @@ def _estructura(h: SimpleNamespace, nombre: str) -> set[tuple[object, ...]]:
 def test_alembic_desde_cero_construye_el_mismo_esquema_que_psql(h: SimpleNamespace) -> None:
     por_alembic, por_psql = h.crear_bd(), h.crear_bd()
     try:
-        r = h.alembic(por_alembic, "upgrade", "head")
+        # El instalador SQL representa el modelo institucional hasta 0016;
+        # 0017 añade una clave privada de autenticación que solo Alembic provisiona.
+        r = h.alembic(por_alembic, "upgrade", "0016")
         assert r.returncode == 0, r.stderr
         r = h.psql(por_psql, "-f", "00_instalar_todo.sql")
         assert r.returncode == 0, r.stderr
@@ -101,21 +103,30 @@ def test_actualizar_base_v9_existente_no_pierde_datos(h: SimpleNamespace) -> Non
         objetos_despues = set(h.consulta(nombre, TABLAS_Y_VISTAS))
         assert objetos_antes <= objetos_despues, {"desaparecen": sorted(objetos_antes - objetos_despues)}
         assert objetos_despues - objetos_antes == VISTAS_BACKEND | {
+            ("BASE TABLE", "entrada_predio"),
+            ("BASE TABLE", "publicacion_mapa"),
             ("BASE TABLE", "lectura_trampa_especie"),
             ("BASE TABLE", "periodo_mtd_estado"),
+            ("BASE TABLE", "baja_token_config"),
             ("VIEW", "v_desglose_lectura_especie"),
             ("VIEW", "v_mtd_serie_lote_especie"),
         }
         assert {o for o in objetos_despues if o[0] == "BASE TABLE"} == {
             o for o in objetos_antes if o[0] == "BASE TABLE"
-        } | {("BASE TABLE", "lectura_trampa_especie"), ("BASE TABLE", "periodo_mtd_estado")}
+        } | {
+            ("BASE TABLE", "entrada_predio"),
+            ("BASE TABLE", "publicacion_mapa"),
+            ("BASE TABLE", "lectura_trampa_especie"),
+            ("BASE TABLE", "periodo_mtd_estado"),
+            ("BASE TABLE", "baja_token_config"),
+        }
         assert h.consulta(
             nombre, "SELECT 1 FROM sigat.categoria_notificacion WHERE cate_codigo = 'solicitudes_cuenta'"
         ) == [(1,)]
         # Volver a aplicar no cambia nada.
         r = h.alembic(nombre, "upgrade", "head")
         assert r.returncode == 0, r.stderr
-        assert h.consulta(nombre, "SELECT version_num FROM api.alembic_version") == [("0014",)]
+        assert h.consulta(nombre, "SELECT version_num FROM api.alembic_version") == [("0017",)]
     finally:
         h.borrar_bd(nombre)
 
@@ -149,8 +160,11 @@ def test_downgrade_no_borra_el_esquema_institucional(h: SimpleNamespace) -> None
         despues = set(h.consulta(nombre, TABLAS_Y_VISTAS))
         assert despues <= antes
         assert antes - despues == VISTAS_BACKEND | {
+            ("BASE TABLE", "entrada_predio"),
+            ("BASE TABLE", "publicacion_mapa"),
             ("BASE TABLE", "lectura_trampa_especie"),
             ("BASE TABLE", "periodo_mtd_estado"),
+            ("BASE TABLE", "baja_token_config"),
             ("VIEW", "v_desglose_lectura_especie"),
             ("VIEW", "v_mtd_serie_lote_especie"),
         }
