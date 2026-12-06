@@ -257,6 +257,20 @@ class GeografiaWeb:
                 )
                 if not inside:
                     raise ReglaNegocio("Los lotes y elementos auxiliares deben quedar dentro de la finca.")
+        lotes = [f for f in features if f["properties"]["kind"] == "lote"]
+        for i, a in enumerate(lotes):
+            for b in lotes[i + 1 :]:
+                # Un lindero compartido no es solape: exige que la intersección tenga área.
+                solapan = await self.con.scalar(
+                    text("""SELECT ST_Intersects(ga, gb) AND ST_Area(ST_Intersection(ga, gb)) > 0
+                   FROM (SELECT ST_SetSRID(ST_GeomFromGeoJSON(:a),4326) ga,
+                                ST_SetSRID(ST_GeomFromGeoJSON(:b),4326) gb) x"""),
+                    {"a": json.dumps(a["geometry"]), "b": json.dumps(b["geometry"])},
+                )
+                if solapan:
+                    raise ReglaNegocio(
+                        f"Los lotes «{a['properties']['name']}» y «{b['properties']['name']}» se sobreponen."
+                    )
         now = datetime.now(UTC)
         today = now.date()
         if pid:

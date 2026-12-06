@@ -544,7 +544,7 @@ SELECT coalesce(
         registrado_por: int | None = None,
     ) -> dict[str, Any]:
         """En una transacción: cierra la vigente (lotg_vigente_hasta = desde) e inserta la nueva.
-        La BD valida geometría (fn_lote_geometria_valida) y no solape (EXCLUDE)."""
+        La BD valida geometría (fn_lote_geometria_valida) y no solape temporal de versiones (EXCLUDE)."""
         async with self._con.begin_nested():
             await self._con.execute(
                 text(
