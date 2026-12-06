@@ -107,6 +107,52 @@ def test_publicacion_web_atomica_reintento_y_permisos(h, bd):
 
 T1 = (-72.497, 7.903)
 
+
+def test_publicacion_rechaza_lotes_superpuestos(h: SimpleNamespace, bd: str) -> None:
+    """Dos lotes con intersección de área se rechazan; compartir lindero sigue permitido."""
+    from uuid import uuid4
+
+    from sigat_api.compartido.errores import ReglaNegocio
+    from sigat_api.modules.configuracion.geografia_web import GeografiaWeb, Publicacion
+
+    admin = Actor(usua_id=4, rol=RolCodigo.ADMINISTRADOR, disp_id=None, cliente=Cliente.WEB)
+
+    def poly(x: float, y: float, d: float) -> dict[str, Any]:
+        return {"type": "Polygon", "coordinates": [[[x, y], [x + d, y], [x + d, y + d], [x, y + d], [x, y]]]}
+
+    def feature(i: str, kind: str, geometry: dict[str, Any], **attrs: Any) -> dict[str, Any]:
+        return {"type": "Feature", "id": i, "geometry": geometry, "properties": {"kind": kind, "name": i, **attrs}}
+
+    def request(lot_b: dict[str, Any]) -> Any:
+        return Publicacion(
+            operacion_id=uuid4(), titulo="Solape", mapa_base_revision="",
+            geojson={"type": "FeatureCollection", "features": [
+                feature("farm", "predio", poly(-72.48, 7.90, 0.01), code="WEB-OVL",
+                        producerUserId=2, municipalityId=1, declaredAreaHa=20,
+                        registrationTechnicianUserId=1),
+                feature("lot-a", "lote", poly(-72.479, 7.901, 0.005), code="OVL-A"),
+                feature("lot-b", "lote", lot_b, code="OVL-B"),
+            ]},
+        )
+
+    async def run() -> None:
+        engine = create_async_engine(h.url(bd))
+        try:
+            async with engine.begin() as con:
+                await con.execute(text("""INSERT INTO sigat.usuario
+                    (usua_id,pers_cc,usua_usuario,rol_id,esta_id,usua_requiere_reinicio)
+                    SELECT 4,1001,'admin.web',r.rol_id,e.esta_id,true
+                    FROM sigat.rol r CROSS JOIN sigat.estado_registro e
+                    WHERE r.rol_codigo='ADMINISTRADOR' AND e.esta_descripcion='activo'
+                    ON CONFLICT (usua_id) DO NOTHING"""))
+                await con.execute(text("SELECT set_config('sigat.usuario_actual','4',true)"))
+                with pytest.raises(ReglaNegocio, match="se sobreponen"):
+                    await GeografiaWeb(con).publicar(admin, request(poly(-72.476, 7.902, 0.005)))
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+
 DATOS = """
 SET search_path = sigat, public;
 
